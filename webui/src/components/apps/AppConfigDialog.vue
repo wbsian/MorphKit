@@ -170,7 +170,7 @@ const visible = computed({
   set: (val: boolean) => emit('update:modelValue', val),
 })
 
-const activeTab = ref<'template' | 'custom'>('custom')
+const activeTab = ref<'template' | 'custom'>('template')
 const clearingAppData = ref(false)
 
 const hasCustomConfig = ref(false)
@@ -382,9 +382,6 @@ function syncFromExistingConfig() {
     originalTemplateName.value = null
     selectedTemplate.value = ''
   }
-
-  // 默认展示运行时真正生效的那一种：同一个键内 [[apps]] 先于模板
-  activeTab.value = appMatch ? 'custom' : templateMatch ? 'template' : 'custom'
 }
 
 async function removeCustomConfig() {
@@ -547,9 +544,10 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  () => [props.app, visible.value],
+  [() => props.app, visible],
   ([, dialogVisible]) => {
     if (dialogVisible) {
+      activeTab.value = 'template'
       syncFromExistingConfig()
     }
   },
