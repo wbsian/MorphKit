@@ -1,12 +1,11 @@
 [workspace]
 members = ["xtask"]
-exclude = ["device_faker_cli"]
 
 [package]
-name = "device_faker"
+name = "morph_kit"
 version = "1.7.0"
 edition = "2024"
-authors = ["Seyud"]
+authors = ["sian", "Seyud"]
 
 [dependencies]
 anyhow = { version = "1.0.102", default-features = false }

@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2025-2026 Seyud
-# Device Faker: https://github.com/Seyud/device_faker
+# MorphKit: https://github.com/Seyud/device_faker
 
 # Language detection: Chinese if the system locale starts with "zh", otherwise English.
 LOCALE_VALUE=""
@@ -41,7 +41,7 @@ check_zygisk() {
 
 check_zygisk
 
-CONFIG_DIR="/data/adb/device_faker/config"
+CONFIG_DIR="/data/adb/morph_kit/config"
 CONFIG_FILE="$CONFIG_DIR/config.toml"
 
 chooseport() {
@@ -57,7 +57,7 @@ chooseport() {
     return 1
 }
 
-tr_print "- 安装 Device Faker 模块" "- Installing Device Faker module"
+tr_print "- 安装 MorphKit 模块" "- Installing MorphKit module"
 mkdir -p "$CONFIG_DIR"
 chmod 755 "$CONFIG_DIR"
 
@@ -96,8 +96,6 @@ tr_print "- 修改配置后无需重启，仅需重启对应应用" "- No reboot
 
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 set_perm_recursive "$MODPATH/zygisk" 0 0 0755 0644
-# TODO(remove-cli): device_faker_cli 已不随模块打包（WebUI 转换已纯前端实现）。
-# 若确认无人再手动使用，可连同 device_faker_cli/ crate 一起删除。
 
 tr_print "- 安装完成！" "- Installation complete!"
 tr_print "- 重启设备后生效" "- Reboot device to take effect"

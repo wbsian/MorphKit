@@ -33,7 +33,7 @@
               <div class="page-scroll-content">
                 <header class="app-header">
                   <h1 class="header-title">
-                    Device Faker
+                    MorphKit
                     <span class="version">{{ nav.versionDisplay.value }}</span>
                   </h1>
                 </header>
@@ -230,31 +230,20 @@ onUnmounted(() => {
   padding-left: 1rem;
   padding-right: 1rem;
   padding-bottom: 1rem;
-  border-radius: 0 0 1rem 1rem;
-  margin-bottom: 0.5rem;
-  box-shadow: 0 4px 12px var(--shadow);
+  border-radius: 0;
+  margin-bottom: 0.75rem;
+  box-shadow: none;
   position: relative;
   overflow: hidden;
-  background: var(--card-bg);
+  background: var(--background);
   border-bottom: 1px solid var(--border);
-}
-
-.app-header::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, var(--gradient-start) 0%, var(--gradient-end) 100%);
-  opacity: 0.08;
-  z-index: 0;
 }
 
 .header-title {
   font-size: 1.5rem;
   font-weight: 600;
-  background: linear-gradient(135deg, var(--gradient-start) 0%, var(--gradient-end) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--text);
+  letter-spacing: -0.015em;
   display: flex;
   align-items: flex-end;
   gap: 0.5rem;
@@ -264,11 +253,12 @@ onUnmounted(() => {
 }
 
 .version {
-  font-size: 1rem;
-  font-weight: 400;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--text-secondary);
   line-height: 1;
-  padding-bottom: 0.1rem;
+  padding-bottom: 0.15rem;
 }
 
 .main-content {
@@ -381,23 +371,21 @@ onUnmounted(() => {
   padding: var(--nav-pad-y) 0;
   /* 横向拖动留给指针手势（滑块切页），纵向仍允许系统滚动/手势 */
   touch-action: pan-y;
-  border-radius: 1rem 1rem 0 0;
-  box-shadow: 0 -4px 12px var(--shadow);
+  border-radius: 0;
+  box-shadow: none;
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
   z-index: 100;
   pointer-events: auto;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(20px) saturate(180%);
-  border-top: 1px solid rgba(255, 255, 255, 0.4);
+  background: var(--card-bg);
+  border-top: 1px solid var(--border);
 }
 
 .dark .bottom-nav {
-  background: rgba(30, 41, 59, 0.85);
-  backdrop-filter: blur(20px) saturate(180%);
-  border-top: 1px solid rgba(51, 65, 85, 0.4);
+  background: var(--card-bg);
+  border-top: 1px solid var(--border);
 }
 
 /*
@@ -412,8 +400,8 @@ onUnmounted(() => {
   left: 0;
   z-index: 0;
   border-radius: 0.5rem;
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.18) 0%, rgba(168, 85, 247, 0.18) 100%);
-  box-shadow: inset 0 0 0 1px rgba(14, 165, 233, 0.16);
+  background: var(--surface-subtle);
+  box-shadow: none;
   pointer-events: none;
   will-change: transform;
   transition:
@@ -455,7 +443,7 @@ onUnmounted(() => {
 }
 
 .nav-item:active {
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.15) 0%, rgba(168, 85, 247, 0.15) 100%);
+  background: var(--surface-subtle);
   transform: scale(0.95);
 }
 
@@ -466,7 +454,7 @@ onUnmounted(() => {
 }
 
 .nav-item.active svg {
-  filter: drop-shadow(0 0 8px rgba(14, 165, 233, 0.5));
+  filter: none;
 }
 
 .nav-label {

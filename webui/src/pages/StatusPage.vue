@@ -196,17 +196,6 @@ onActivated(() => {
   overflow: hidden;
 }
 
-.status-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.03) 0%, rgba(168, 85, 247, 0.03) 100%);
-  pointer-events: none;
-}
-
 .card-title {
   font-size: 1.25rem;
   font-weight: 600;
@@ -268,7 +257,7 @@ onActivated(() => {
 }
 
 .status-item.clickable:active {
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.1) 0%, rgba(168, 85, 247, 0.1) 100%);
+  background: var(--surface-subtle);
   transform: scale(0.98);
   opacity: 0.9;
 }
@@ -285,27 +274,31 @@ onActivated(() => {
 }
 
 .gradient-icon-1 {
-  background: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: none;
 }
 
 .gradient-icon-2 {
-  background: linear-gradient(135deg, #06b6d4 0%, #0ea5e9 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: none;
 }
 
 .gradient-icon-3 {
-  background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: none;
 }
 
 .gradient-icon-5 {
-  background: linear-gradient(135deg, #f97316 0%, #fb7185 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: none;
 }
 
 .status-info {

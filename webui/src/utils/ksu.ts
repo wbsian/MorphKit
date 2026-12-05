@@ -250,7 +250,7 @@ function hasHeredocDelimiter(content: string, delimiter: string): boolean {
 }
 
 function pickHeredocDelimiter(content: string): string {
-  const base = 'EOF_DEVICE_FAKER'
+  const base = 'EOF_MORPH_KIT'
   let delimiter = base
   let attempt = 0
   while (hasHeredocDelimiter(content, delimiter)) {

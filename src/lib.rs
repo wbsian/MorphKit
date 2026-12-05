@@ -6,6 +6,7 @@
 mod atexit;
 mod companion;
 mod config;
+mod constants;
 mod cow_props;
 mod fake;
 #[cfg(target_os = "android")]
@@ -33,7 +34,7 @@ use zygisk_api::{
     raw::ZygiskRaw,
 };
 
-pub(crate) const CONFIG_PATH: &str = "/data/adb/device_faker/config/config.toml";
+pub(crate) use constants::CONFIG_PATH;
 
 /// 版本 banner 用的构建标识，格式为
 /// `v<版本> (<git hash>, built <YYYY-MM-DD HH:MM:SS ±HH:MM>) <上游仓库>`，例如
@@ -50,7 +51,7 @@ pub(crate) fn build_ident() -> String {
         .and_then(format_epoch_local)
         .unwrap_or_else(|| "unknown".to_string());
 
-    format!("v{version} ({hash}, built {built}) <https://github.com/Seyud/device_faker>")
+    format!("{} v{version} ({hash}, built {built}) [by sian, based on {}]", constants::MODULE_NAME, constants::UPSTREAM_REPO_URL)
 }
 
 /// epoch 秒 → 设备本地时间字符串（`YYYY-MM-DD HH:MM:SS ±HH:MM`），失败返回 `None`。
@@ -410,7 +411,7 @@ fn load_config_for(
     Ok(Some(Config::from_toml(&text)?))
 }
 
-/// 只在 companion 侧使用：读取 `/data/adb/device_faker/config/config.toml` 用于渲染 spec。
+/// 只在 companion 侧使用：读取 `/data/adb/morph_kit/config/config.toml` 用于渲染 spec。
 /// 模块进程（zygote 域）读不到该路径，不会走到这里。
 pub(crate) fn load_config() -> anyhow::Result<Option<Config>> {
     if !Path::new(CONFIG_PATH).exists() {

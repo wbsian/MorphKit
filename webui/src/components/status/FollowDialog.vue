@@ -282,40 +282,40 @@ function openAuthorLink(platform: string) {
 }
 
 .gradient-icon-2 {
-  background: linear-gradient(135deg, #06b6d4 0%, #0ea5e9 100%);
-  color: white;
+  background: var(--primary);
+  color: var(--primary-contrast);
   box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
 }
 
 .gradient-icon-3 {
-  background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 100%);
-  color: white;
+  background: var(--primary);
+  color: var(--primary-contrast);
   box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
 }
 
 .gradient-icon-4 {
-  background: linear-gradient(135deg, #a855f7 0%, #c084fc 100%);
-  color: white;
+  background: var(--primary);
+  color: var(--primary-contrast);
   box-shadow: 0 4px 12px rgba(168, 85, 247, 0.3);
 }
 
 .gradient-icon-6 {
-  background: linear-gradient(135deg, #14b8a6 0%, #06b6d4 100%);
-  color: white;
+  background: var(--primary);
+  color: var(--primary-contrast);
   box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);
 }
 
 .author-icon-wrapper {
   padding: 2px;
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(148, 163, 184, 0.18), rgba(148, 163, 184, 0.06));
+  background: var(--surface-subtle);
   box-shadow:
     0 0 0 1px rgba(148, 163, 184, 0.22),
     0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .dark .author-icon-wrapper {
-  background: linear-gradient(135deg, rgba(148, 163, 184, 0.14), rgba(148, 163, 184, 0.04));
+  background: var(--surface-subtle);
   box-shadow:
     0 0 0 1px rgba(148, 163, 184, 0.16),
     0 2px 8px rgba(0, 0, 0, 0.24);
@@ -460,27 +460,23 @@ function openAuthorLink(platform: string) {
  */
 .follow-dialog .el-dialog {
   background: rgba(255, 255, 255, 0.15) !important;
-  backdrop-filter: blur(40px) saturate(150%) brightness(1.1);
   border: 1px solid rgba(255, 255, 255, 0.4);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
 }
 
 .follow-dialog-modal {
-  backdrop-filter: blur(12px) saturate(120%) !important;
   background-color: rgba(0, 0, 0, 0.25) !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .follow-dialog .el-dialog {
-    background: rgba(20, 20, 20, 0.6) !important;
-    backdrop-filter: blur(40px) saturate(150%) brightness(0.9);
+    background: var(--card-bg) !important;
     border: 1px solid rgba(255, 255, 255, 0.15);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
   }
 
   .follow-dialog-modal {
-    backdrop-filter: blur(12px) saturate(120%) !important;
-    background-color: rgba(0, 0, 0, 0.4) !important;
+    background-color: rgba(0, 0, 0, 0.68) !important;
   }
 }
 </style>

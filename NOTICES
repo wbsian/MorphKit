@@ -13,3 +13,12 @@ GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
 along with device_faker. If not, see <https://www.gnu.org/licenses/>.
+
+---
+Derivative Work Notice:
+MorphKit (module id: morph_kit)
+Modified by sian (2026) based on Seyud/device_faker.
+Key changes: rebranded module identity and data paths, centralized Rust/WebUI
+configuration constants, removed legacy CLI crate, modernized CI workflow,
+and redesigned WebUI with a neutral Android/KernelSU-native aesthetic.
+Distributed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).

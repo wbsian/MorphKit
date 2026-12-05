@@ -600,14 +600,12 @@ watch(selectedTemplate, (val) => {
 
 <style>
 .app-config-modal {
-  backdrop-filter: blur(12px) saturate(120%) !important;
   background-color: rgba(0, 0, 0, 0.25) !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .app-config-modal {
-    backdrop-filter: blur(12px) saturate(120%) !important;
-    background-color: rgba(0, 0, 0, 0.4) !important;
+    background-color: rgba(0, 0, 0, 0.68) !important;
   }
 }
 </style>

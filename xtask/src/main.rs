@@ -4,6 +4,9 @@
 
 mod zip_ext;
 
+const MODULE_ID: &str = "morph_kit";
+const MODULE_NAME: &str = "MorphKit";
+
 use std::{
     fs::{self},
     path::{Path, PathBuf},
@@ -26,7 +29,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Check the build of device_faker
+    /// Check the build of MorphKit
     Check {
         /// Build in release mode (default: false)
         #[clap(short, long, default_value = "false")]
@@ -37,7 +40,7 @@ enum Commands {
         verbose: bool,
     },
 
-    /// Build device_faker and device_faker_cli
+    /// Build MorphKit module and WebUI
     Build {
         /// Build in release mode (default: false)
         #[clap(short, long, default_value = "false")]
@@ -136,10 +139,6 @@ fn build(release: bool, verbose: bool) -> Result<()> {
     }
 
     run_command(&mut cargo, "cargo ndk build")?;
-    // TODO(remove-cli): device_faker_cli 已不随模块打包（WebUI 的「ZIP/属性 → 模板」转换
-    // 已在 utils/propsToTemplate.ts 纯前端实现，模块运行期也不需要它）。仍保留 crate 作为
-    // 开发/排障用的命令行工具（`cargo run -p device_faker_cli -- ...`）。若确认无人再用，
-    // 可整 crate 删除并一并清掉本文件的 cli_bin_path()、AGENTS.md 的 CLI 说明。
 
     // Build WebUI first so that module/webroot/ exists before copying
     build_webui()?;
@@ -162,6 +161,11 @@ fn build(release: bool, verbose: bool) -> Result<()> {
             so_source.display()
         );
     }
+    fs::create_dir_all(temp_dir.join("zygisk"))
+        .context("failed to create zygisk output dir")?;
+    if temp_dir.join("zygisk/.gitkeep").exists() {
+        let _ = fs::remove_file(temp_dir.join("zygisk/.gitkeep"));
+    }
     file::copy(
         &so_source,
         temp_dir.join("zygisk/arm64-v8a.so"),
@@ -169,7 +173,7 @@ fn build(release: bool, verbose: bool) -> Result<()> {
     )
     .context("failed to stage zygisk/arm64-v8a.so")?;
     let build_type = if release { "release" } else { "debug" };
-    let package_path = Path::new("output").join(format!("device_faker-({build_type}).zip"));
+    let package_path = Path::new("output").join(format!("{MODULE_ID}-({build_type}).zip"));
 
     let local_offset = UtcOffset::from_hms(8, 0, 0).expect("UTC+8 offset should always be valid");
 
@@ -186,7 +190,7 @@ fn build(release: bool, verbose: bool) -> Result<()> {
     })
     .unwrap();
 
-    println!("device_faker built successfully: {:?}", package_path);
+    println!("{MODULE_NAME} built successfully: {:?}", package_path);
 
     Ok(())
 }

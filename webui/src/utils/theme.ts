@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2025-2026 Seyud
+// Modified by sian (2026) for MorphKit
 // Device Faker: https://github.com/Seyud/device_faker
 
 export const THEME_META_COLORS = {
-  light: '#f2f9ff',
-  dark: '#1a2538',
+  light: '#f4f5f7',
+  dark: '#0b0b0d',
 } as const
 
 export function applyThemeToDocument(isDarkMode: boolean) {

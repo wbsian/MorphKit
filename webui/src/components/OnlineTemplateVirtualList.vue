@@ -504,14 +504,13 @@ defineExpose({
   height: 100%;
   padding: 1rem;
   border-radius: 1rem;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(247, 250, 255, 0.88)), var(--card);
+  background: var(--card-bg);
   border: 1px solid rgba(148, 163, 184, 0.22);
   box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
 }
 
 .dark .template-card {
-  background: linear-gradient(145deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.78)), var(--card);
+  background: var(--card-bg);
   border-color: rgba(148, 163, 184, 0.16);
   box-shadow: 0 20px 44px rgba(2, 6, 23, 0.42);
 }
@@ -738,8 +737,8 @@ defineExpose({
 }
 
 .action-btn--primary {
-  background: linear-gradient(135deg, #0f766e, #0f9a8a);
-  color: white;
+  background: var(--primary);
+  color: var(--primary-contrast);
   box-shadow: 0 16px 28px rgba(15, 118, 110, 0.22);
 }
 

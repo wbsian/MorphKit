@@ -314,8 +314,7 @@ onMounted(() => {
 .warning-banner {
   border-radius: 1.25rem;
   border: 1px solid rgba(148, 163, 184, 0.2);
-  background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.96), rgba(244, 248, 255, 0.9)), var(--card);
+  background: var(--card-bg);
   box-shadow: 0 20px 45px rgba(15, 23, 42, 0.07);
 }
 
@@ -323,7 +322,7 @@ onMounted(() => {
 .dark .control-panel,
 .dark .status-strip,
 .dark .warning-banner {
-  background: linear-gradient(160deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.82)), var(--card);
+  background: var(--card-bg);
   border-color: rgba(148, 163, 184, 0.14);
   box-shadow: 0 22px 48px rgba(2, 6, 23, 0.34);
 }
@@ -366,8 +365,8 @@ onMounted(() => {
 
 .toolbar-btn {
   padding: 0.82rem 1rem;
-  background: linear-gradient(135deg, #075985, #0f766e);
-  color: white;
+  background: var(--primary);
+  color: var(--primary-contrast);
   box-shadow: 0 16px 30px rgba(8, 145, 178, 0.22);
 }
 
@@ -474,13 +473,13 @@ onMounted(() => {
 
 .filter-chip.active,
 .brand-chip.active {
-  background: linear-gradient(135deg, #0f766e, #0f9a8a);
-  color: white;
+  background: var(--primary);
+  color: var(--primary-contrast);
   border-color: transparent;
 }
 
 .chip-group--brand .brand-chip.active {
-  background: linear-gradient(135deg, #92400e, #b45309);
+  background: var(--primary);
 }
 
 .status-strip {
@@ -553,7 +552,7 @@ onMounted(() => {
 .progress-value {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #0f766e, #14b8a6);
+  background: var(--primary);
   transition: width 0.25s ease;
 }
 

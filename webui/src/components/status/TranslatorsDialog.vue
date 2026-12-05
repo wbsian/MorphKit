@@ -182,8 +182,8 @@ async function openExternalUrl(url: string, fallbackUrl: string = url) {
 
 .language-field {
   display: inline-block;
-  background: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%);
-  color: white;
+  background: var(--primary);
+  color: var(--primary-contrast);
   font-size: 0.9rem;
   font-weight: 700;
   padding: 0.5rem 1rem;

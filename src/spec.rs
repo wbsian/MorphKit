@@ -229,11 +229,7 @@ fn watch_config_events() {
         | libc::IN_CREATE
         | libc::IN_DELETE;
     let mut watched = false;
-    for dir in [
-        "/data/adb/device_faker/config",
-        "/data/adb/device_faker",
-        "/data/adb",
-    ] {
+    for dir in crate::constants::CONFIG_WATCH_DIRS {
         let Ok(path) = std::ffi::CString::new(dir) else {
             continue;
         };
