@@ -138,9 +138,9 @@ const compactTags = computed(() => {
   font-weight: 500;
   padding: 0.1rem 0.4rem;
   border-radius: 5px;
-  background: var(--surface-subtle);
-  color: var(--text);
-  border: 1px solid var(--border);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  border: none;
 }
 
 .template-device {
@@ -165,9 +165,9 @@ const compactTags = computed(() => {
   justify-content: center;
   width: 30px;
   height: 30px;
-  background: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 0.45rem;
+  background: var(--md-surface-container);
+  border: none;
+  border-radius: 0.5rem;
   color: var(--text);
   cursor: pointer;
   transition: background-color 0.15s ease, transform 0.12s ease;

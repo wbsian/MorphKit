@@ -4,8 +4,8 @@
 // Device Faker: https://github.com/Seyud/device_faker
 
 export const THEME_META_COLORS = {
-  light: '#f4f5f7',
-  dark: '#0b0b0d',
+  light: '#f7f9fc',
+  dark: '#101318',
 } as const
 
 export function applyThemeToDocument(isDarkMode: boolean) {

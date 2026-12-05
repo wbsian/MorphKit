@@ -14,16 +14,31 @@
         class="virtual-row"
         :style="{ top: `${entry.top}px`, height: `${entry.height}px` }"
       >
-        <div class="device-row">
+        <div
+          class="device-row"
+          role="button"
+          tabindex="0"
+          @click="emit('inspect', entry.item)"
+          @keydown.enter="emit('inspect', entry.item)"
+        >
           <div class="device-main">
             <div class="device-title-line">
               <h3 class="device-title">{{ entry.item.displayName }}</h3>
               <span v-if="entry.item.brand" class="device-brand">{{ entry.item.brand }}</span>
             </div>
 
-            <p v-if="entry.item.detailStatus === 'ready' && entry.item.detail" class="device-sub">
-              {{ getCompactSubtext(entry.item.detail) }}
-            </p>
+            <div
+              v-if="entry.item.detailStatus === 'ready' && entry.item.detail"
+              class="device-tags"
+            >
+              <span
+                v-for="tag in getCompactTags(entry.item.detail)"
+                :key="tag"
+                class="spec-chip mono"
+              >
+                {{ tag }}
+              </span>
+            </div>
             <p v-else-if="entry.item.detailStatus === 'error'" class="device-sub device-sub--error">
               {{ entry.item.detailError || t('templates.online.errors.detail_failed') }}
             </p>
@@ -32,7 +47,18 @@
             </p>
           </div>
 
-          <div class="device-action">
+          <div class="device-actions" @click.stop>
+            <button
+              v-if="entry.item.detailStatus === 'ready' && entry.item.detail"
+              class="row-icon-btn"
+              type="button"
+              title="查看完整设备信息"
+              aria-label="查看完整设备信息"
+              @click="emit('inspect', entry.item)"
+            >
+              <Info :size="15" />
+            </button>
+
             <button
               v-if="entry.item.detailStatus === 'error'"
               class="row-btn row-btn--ghost"
@@ -76,12 +102,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Download, LoaderCircle, RefreshCw } from '@lucide/vue'
+import { Download, Info, LoaderCircle, RefreshCw } from '@lucide/vue'
 import type { OnlineTemplateDetail, OnlineTemplateRecord } from '../types'
 import { useI18n } from '../utils/i18n'
 
 const DEFAULT_OVERSCAN = 6
-const DEFAULT_ROW_HEIGHT = 68
+const DEFAULT_ROW_HEIGHT = 96
 const ROW_GAP = 6
 
 const props = defineProps<{
@@ -94,6 +120,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   retry: [string]
   import: [string]
+  inspect: [OnlineTemplateRecord]
 }>()
 
 const { t } = useI18n()
@@ -133,17 +160,16 @@ const visibleEntries = computed(() => {
   return result
 })
 
-function getCompactSubtext(detail: OnlineTemplateDetail) {
-  const parts = [
-    detail.template.manufacturer,
-    detail.template.model,
-    detail.template.device && detail.template.device !== detail.template.model
-      ? detail.template.device
-      : '',
-    detail.meta?.author ? `by ${detail.meta.author}` : '',
-  ].filter(Boolean)
-
-  return parts.join(' · ') || '--'
+function getCompactTags(detail: OnlineTemplateDetail) {
+  const tpl = detail.template
+  const tags: string[] = []
+  if (tpl.model) tags.push(tpl.model)
+  if (tpl.device && tpl.device !== tpl.model) tags.push(tpl.device)
+  if (tpl.android_version) tags.push(`Android ${tpl.android_version}`)
+  if (tpl.dpi) tags.push(`DPI ${tpl.dpi}`)
+  if (tpl.build_id && tags.length < 4) tags.push(tpl.build_id)
+  if (tags.length === 0 && tpl.manufacturer) tags.push(tpl.manufacturer)
+  return tags.slice(0, 4)
 }
 
 function syncViewportSize() {
@@ -217,9 +243,16 @@ defineExpose({
   justify-content: space-between;
   gap: 0.625rem;
   padding: 0 0.75rem;
-  border-radius: 10px;
-  background: var(--card-bg);
-  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.device-row:active {
+  background: var(--md-surface-container);
 }
 
 .device-main {
@@ -227,7 +260,7 @@ defineExpose({
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.22rem;
 }
 
 .device-title-line {
@@ -240,7 +273,7 @@ defineExpose({
 .device-title {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--text);
+  color: var(--md-on-surface);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -251,16 +284,35 @@ defineExpose({
   flex-shrink: 0;
   font-size: 0.6875rem;
   font-weight: 500;
-  padding: 0.08rem 0.38rem;
-  border-radius: 4px;
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
+  padding: 0.08rem 0.42rem;
+  border-radius: 6px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.device-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.15rem;
+}
+
+.spec-chip {
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  padding: 0.08rem 0.4rem;
+  border-radius: 6px;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+}
+
+.mono {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
 }
 
 .device-sub {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+  font-size: 0.74rem;
+  color: var(--md-on-surface-variant);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -268,11 +320,27 @@ defineExpose({
 }
 
 .device-sub--error {
-  color: #dc2626;
+  color: var(--md-error);
 }
 
-.device-action {
+.device-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   flex-shrink: 0;
+}
+
+.row-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: none;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
 .row-btn {
@@ -281,18 +349,18 @@ defineExpose({
   justify-content: center;
   gap: 0.3rem;
   height: 32px;
-  padding: 0 0.7rem;
-  border-radius: 7px;
-  font-size: 0.78125rem;
-  font-weight: 500;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
   cursor: pointer;
-  border: 1px solid transparent;
+  border: none;
   -webkit-tap-highlight-color: transparent;
 }
 
 .row-btn--primary {
-  background: var(--primary);
-  color: var(--primary-contrast);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
 }
 
 .row-btn--primary:disabled {
@@ -301,9 +369,8 @@ defineExpose({
 }
 
 .row-btn--ghost {
-  background: var(--surface-subtle);
-  color: var(--text);
-  border-color: var(--border);
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
 }
 
 .spin-icon {

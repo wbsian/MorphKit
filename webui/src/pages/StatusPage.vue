@@ -7,28 +7,26 @@
 
 <template>
   <div class="status-page">
-    <!-- 模块概览与介绍卡片 -->
+    <!-- M3 Tonal Hero Card -->
     <section class="hero-card">
-      <div class="hero-top">
-        <div class="hero-identity">
-          <div class="hero-badge">
-            <Shield :size="20" />
+      <div class="hero-header">
+        <div class="hero-badge">
+          <Shield :size="20" />
+        </div>
+        <div class="hero-titles">
+          <div class="hero-title-row">
+            <h2 class="hero-name">{{ MODULE_NAME }}</h2>
+            <span class="version-chip">
+              <template v-if="moduleMetaReady">{{ moduleVersionDisplay }}</template>
+              <template v-else>--</template>
+            </span>
           </div>
-          <div class="hero-titles">
-            <div class="hero-title-row">
-              <h2 class="hero-name">{{ MODULE_NAME }}</h2>
-              <span class="version-chip">
-                <template v-if="moduleMetaReady">{{ moduleVersionDisplay }}</template>
-                <template v-else>--</template>
-              </span>
-            </div>
-            <p class="hero-subtitle">by {{ MODULE_AUTHOR }} · Zygisk COW Engine</p>
-          </div>
+          <p class="hero-subtitle">by {{ MODULE_AUTHOR }} · Zygisk COW Engine</p>
         </div>
       </div>
 
       <p class="hero-desc">
-        进程级设备身份与系统属性伪装工具。通过内存写时复制（COW）与按需 Companion 调度实现应用隔离伪装，模块注入完成即卸载，配置保存后重启目标应用即可生效。
+        进程级设备身份与系统属性伪装模块。采用 COW 内存写时复制与按需 Companion 调度，注入完成即卸载零驻留，配置修改后重启目标应用即可生效。
       </p>
 
       <div class="capability-tags">
@@ -40,11 +38,11 @@
       </div>
     </section>
 
-    <!-- 可点击核心数据磁贴：一步直达应用/模板管理 -->
+    <!-- M3 Tonal Clickable KPI Tiles -->
     <section class="kpi-grid">
-      <button type="button" class="kpi-card" @click="goTo('apps')">
+      <button type="button" class="kpi-card kpi-card--apps" @click="goTo('apps')">
         <div class="kpi-header">
-          <span class="kpi-icon"><Smartphone :size="18" /></span>
+          <span class="kpi-icon kpi-icon--tertiary"><Smartphone :size="18" /></span>
           <ChevronRight :size="16" class="kpi-arrow" />
         </div>
         <div class="kpi-value">
@@ -54,9 +52,9 @@
         <div class="kpi-label">{{ t('status.items.impersonated_apps_count') }}</div>
       </button>
 
-      <button type="button" class="kpi-card" @click="goTo('templates')">
+      <button type="button" class="kpi-card kpi-card--templates" @click="goTo('templates')">
         <div class="kpi-header">
-          <span class="kpi-icon"><FileText :size="18" /></span>
+          <span class="kpi-icon kpi-icon--primary"><FileText :size="18" /></span>
           <ChevronRight :size="16" class="kpi-arrow" />
         </div>
         <div class="kpi-value">
@@ -67,11 +65,11 @@
       </button>
     </section>
 
-    <!-- 原生设置风格信息与快捷入口列表 -->
+    <!-- M3 Grouped Preference Card -->
     <section class="info-group">
       <div class="info-row">
         <div class="info-row-left">
-          <FolderCog :size="18" class="info-icon" />
+          <span class="info-icon-pill"><FolderCog :size="17" /></span>
           <div class="info-text">
             <span class="info-title">配置文件路径</span>
             <span class="info-sub mono">{{ MODULE_CONFIG_PATH }}</span>
@@ -81,7 +79,7 @@
 
       <div v-if="moduleVersionBuild" class="info-row">
         <div class="info-row-left">
-          <Cpu :size="18" class="info-icon" />
+          <span class="info-icon-pill"><Cpu :size="17" /></span>
           <div class="info-text">
             <span class="info-title">构建标识</span>
             <span class="info-sub mono">{{ moduleVersionBuild }}</span>
@@ -91,15 +89,14 @@
 
       <button type="button" class="info-row info-row--clickable" @click="followDialogVisible = true">
         <div class="info-row-left">
-          <Info :size="18" class="info-icon" />
+          <span class="info-icon-pill info-icon-pill--primary"><Info :size="17" /></span>
           <div class="info-text">
             <span class="info-title">关于 {{ MODULE_NAME }}</span>
-            <span class="info-sub">作者 {{ MODULE_AUTHOR }} · 开源仓库与许可说明</span>
+            <span class="info-sub">作者 {{ MODULE_AUTHOR }} · 项目仓库与 GPL-3.0 许可</span>
           </div>
         </div>
         <ChevronRight :size="16" class="row-arrow" />
       </button>
-
     </section>
 
     <FollowDialog v-if="followDialogVisible" v-model="followDialogVisible" />
@@ -108,15 +105,7 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, inject, onActivated, ref } from 'vue'
-import {
-  ChevronRight,
-  Cpu,
-  FileText,
-  FolderCog,
-  Info,
-  Shield,
-  Smartphone,
-} from '@lucide/vue'
+import { ChevronRight, Cpu, FileText, FolderCog, Info, Shield, Smartphone } from '@lucide/vue'
 import {
   MODULE_AUTHOR,
   MODULE_CONFIG_PATH,
@@ -132,7 +121,6 @@ const FollowDialog = defineAsyncComponent(() => import('../components/status/Fol
 const configStore = useConfigStore()
 const { t } = useI18n()
 const navigateToPage = inject(NAVIGATE_TO_PAGE_KEY, undefined)
-
 const followDialogVisible = ref(false)
 
 const moduleVersion = computed(() => configStore.moduleVersion)
@@ -183,35 +171,27 @@ onActivated(() => {
 }
 
 .hero-card {
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-radius: 1.25rem;
   padding: 1.125rem;
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
 }
 
-.hero-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.hero-identity {
+.hero-header {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-width: 0;
 }
 
 .hero-badge {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--primary);
-  color: var(--primary-contrast);
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -234,31 +214,32 @@ onActivated(() => {
 
 .hero-name {
   font-size: 1.125rem;
-  font-weight: 600;
-  color: var(--text);
+  font-weight: 700;
+  color: var(--md-on-primary-container);
   line-height: 1.2;
 }
 
 .version-chip {
   font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
-  font-size: 0.75rem;
-  font-weight: 500;
-  padding: 0.15rem 0.5rem;
-  border-radius: 6px;
-  background: var(--surface-subtle);
-  color: var(--text);
-  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: var(--md-surface-container-low);
+  color: var(--md-primary);
 }
 
 .hero-subtitle {
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
+  font-size: 0.8rem;
+  color: var(--md-on-primary-container);
+  opacity: 0.82;
 }
 
 .hero-desc {
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   line-height: 1.6;
-  color: var(--text-secondary);
+  color: var(--md-on-primary-container);
+  opacity: 0.9;
 }
 
 .capability-tags {
@@ -268,13 +249,12 @@ onActivated(() => {
 }
 
 .cap-tag {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 500;
   padding: 0.2rem 0.55rem;
-  border-radius: 6px;
-  background: var(--background);
-  color: var(--text);
-  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
 }
 
 .kpi-grid {
@@ -287,11 +267,11 @@ onActivated(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.375rem;
+  gap: 0.35rem;
   padding: 1rem;
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 1.125rem;
   cursor: pointer;
   text-align: left;
   transition: background-color 0.15s ease, transform 0.12s ease;
@@ -299,7 +279,7 @@ onActivated(() => {
 }
 
 .kpi-card:active {
-  background: var(--surface-subtle);
+  background: var(--md-surface-container);
   transform: scale(0.985);
 }
 
@@ -308,28 +288,36 @@ onActivated(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.2rem;
 }
 
 .kpi-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--surface-subtle);
-  color: var(--text);
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
+.kpi-icon--tertiary {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.kpi-icon--primary {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
 .kpi-arrow {
-  color: var(--text-secondary);
+  color: var(--md-on-surface-variant);
 }
 
 .kpi-value {
   font-size: 1.625rem;
   font-weight: 700;
-  color: var(--text);
+  color: var(--md-on-surface);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
@@ -339,18 +327,18 @@ onActivated(() => {
   width: 2.25rem;
   height: 1.4rem;
   border-radius: 6px;
-  background: var(--surface-subtle);
+  background: var(--md-surface-container);
 }
 
 .kpi-label {
   font-size: 0.8125rem;
-  color: var(--text-secondary);
+  color: var(--md-on-surface-variant);
 }
 
 .info-group {
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 1.125rem;
   overflow: hidden;
 }
 
@@ -360,10 +348,10 @@ onActivated(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.9375rem 1rem;
+  padding: 0.875rem 1rem;
   background: transparent;
   border: none;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--md-outline-variant);
   text-align: left;
   -webkit-tap-highlight-color: transparent;
 }
@@ -378,38 +366,50 @@ onActivated(() => {
 }
 
 .info-row--clickable:active {
-  background: var(--surface-subtle);
+  background: var(--md-surface-container);
 }
 
 .info-row-left {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: 0.8rem;
   min-width: 0;
   flex: 1;
 }
 
-.info-icon {
-  color: var(--text-secondary);
+.info-icon-pill {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+
+.info-icon-pill--primary {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
 }
 
 .info-text {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.125rem;
   min-width: 0;
 }
 
 .info-title {
-  font-size: 0.9375rem;
+  font-size: 0.9rem;
   font-weight: 500;
-  color: var(--text);
+  color: var(--md-on-surface);
 }
 
 .info-sub {
-  font-size: 0.78125rem;
-  color: var(--text-secondary);
+  font-size: 0.76rem;
+  color: var(--md-on-surface-variant);
   overflow-wrap: anywhere;
 }
 
@@ -418,7 +418,7 @@ onActivated(() => {
 }
 
 .row-arrow {
-  color: var(--text-secondary);
+  color: var(--md-on-surface-variant);
   flex-shrink: 0;
 }
 </style>

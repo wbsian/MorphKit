@@ -54,12 +54,7 @@
           class="search-input"
           :placeholder="t('templates.online.search_placeholder')"
         />
-        <button
-          v-if="searchInput"
-          type="button"
-          class="search-clear"
-          @click="searchInput = ''"
-        >
+        <button v-if="searchInput" type="button" class="search-clear" @click="searchInput = ''">
           <X :size="14" />
         </button>
       </label>
@@ -157,8 +152,77 @@
         :importing-ids="onlineTemplatesStore.importingIds"
         @retry="onlineTemplatesStore.retryTemplateDetail"
         @import="onlineTemplatesStore.importTemplate"
+        @inspect="openPreview"
       />
     </div>
+
+    <!-- M3 完整设备信息预览弹窗（点击任意行即可查看全部字段并导入） -->
+    <el-dialog
+      v-model="previewVisible"
+      :title="previewRecord?.displayName || '设备详情'"
+      width="92%"
+      :close-on-click-modal="true"
+      :append-to-body="true"
+      :destroy-on-close="true"
+      class="device-preview-dialog"
+    >
+      <div v-if="previewRecord" class="preview-body">
+        <div class="preview-badges">
+          <span class="preview-chip">{{ t(`templates.categories.${previewRecord.category}`) }}</span>
+          <span v-if="previewRecord.brand" class="preview-chip preview-chip--primary">
+            {{ previewRecord.brand }}
+          </span>
+          <span v-if="previewRecord.detail?.meta?.version" class="preview-chip">
+            v{{ previewRecord.detail.meta.version }}
+          </span>
+        </div>
+
+        <p v-if="previewRecord.detail?.meta?.description" class="preview-desc">
+          {{ previewRecord.detail.meta.description }}
+        </p>
+
+        <div v-if="previewFields.length > 0" class="spec-table">
+          <div v-for="field in previewFields" :key="field.label" class="spec-row">
+            <span class="spec-label">{{ field.label }}</span>
+            <span class="spec-value mono">{{ field.value }}</span>
+          </div>
+        </div>
+        <p v-else class="preview-loading">
+          {{
+            previewRecord.detailStatus === 'error'
+              ? previewRecord.detailError || t('templates.online.errors.detail_failed')
+              : t('templates.online.status.loading')
+          }}
+        </p>
+      </div>
+
+      <template #footer>
+        <div class="preview-footer">
+          <button type="button" class="dialog-btn dialog-btn--ghost" @click="previewVisible = false">
+            {{ t('common.cancel') }}
+          </button>
+          <button
+            v-if="previewRecord"
+            type="button"
+            class="dialog-btn dialog-btn--primary"
+            :disabled="
+              previewRecord.detailStatus !== 'ready' ||
+              onlineTemplatesStore.importingIds.includes(previewRecord.id)
+            "
+            @click="importFromPreview"
+          >
+            <Download :size="15" />
+            <span>
+              {{
+                onlineTemplatesStore.importingIds.includes(previewRecord.id)
+                  ? t('templates.online.importing')
+                  : t('templates.online.import')
+              }}
+            </span>
+          </button>
+        </div>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -168,6 +232,7 @@ import {
   ArrowLeft,
   CircleAlert,
   Database,
+  Download,
   LoaderCircle,
   RefreshCw,
   RotateCw,
@@ -177,6 +242,8 @@ import {
 } from '@lucide/vue'
 import OnlineTemplateVirtualList from './OnlineTemplateVirtualList.vue'
 import { useOnlineTemplatesStore } from '../stores/onlineTemplates'
+import { useModalHistory } from '../composables/useModalHistory'
+import type { OnlineTemplateRecord } from '../types'
 import { useI18n } from '../utils/i18n'
 
 type VirtualListExpose = {
@@ -191,6 +258,71 @@ const onlineTemplatesStore = useOnlineTemplatesStore()
 const { t } = useI18n()
 const searchInput = ref(onlineTemplatesStore.keyword)
 const virtualListRef = ref<VirtualListExpose | null>(null)
+const previewVisible = ref(false)
+const previewRecordId = ref<string | null>(null)
+useModalHistory(previewVisible, () => {
+  previewVisible.value = false
+})
+
+const previewRecord = computed<OnlineTemplateRecord | null>(() => {
+  if (!previewRecordId.value) return null
+  return (
+    onlineTemplatesStore.filteredRecords.find((item) => item.id === previewRecordId.value) ?? null
+  )
+})
+
+const previewFields = computed(() => {
+  const detail = previewRecord.value?.detail
+  if (!detail) return []
+  const tpl = detail.template
+  const rows: Array<{ label: string; value: string }> = []
+  const push = (label: string, val: unknown) => {
+    if (val === undefined || val === null || val === '') return
+    rows.push({ label, value: String(val) })
+  }
+
+  push('Manufacturer', tpl.manufacturer)
+  push('Brand', tpl.brand)
+  push('Market Name', tpl.marketname)
+  push('Model', tpl.model)
+  push('Device', tpl.device)
+  push('Product', tpl.product)
+  push('Board', tpl.board)
+  push('Hardware', tpl.hardware)
+  push('SoC Model', tpl.soc_model)
+  push('Build ID', tpl.build_id)
+  push('Display ID', tpl.display_id)
+  push('Incremental', tpl.incremental)
+  push('Android Version', tpl.android_version)
+  push('SDK Int', tpl.sdk_int)
+  push('Security Patch', tpl.security_patch)
+  push('Characteristics', tpl.characteristics)
+  push('DPI', tpl.dpi)
+  push('Fingerprint', tpl.fingerprint)
+  if (tpl.custom_props && Object.keys(tpl.custom_props).length > 0) {
+    push(
+      'Custom Props',
+      Object.entries(tpl.custom_props)
+        .map(([k, v]) => `${k}=${v}`)
+        .join('
+')
+    )
+  }
+  push('作者', detail.meta?.author)
+  push('版本代码', detail.meta?.version_code)
+  return rows
+})
+
+function openPreview(record: OnlineTemplateRecord) {
+  previewRecordId.value = record.id
+  previewVisible.value = true
+}
+
+async function importFromPreview() {
+  if (!previewRecord.value) return
+  await onlineTemplatesStore.importTemplate(previewRecord.value.id)
+  previewVisible.value = false
+}
 
 const hasActiveFilters = computed(() => {
   return Boolean(
@@ -259,7 +391,7 @@ onMounted(() => {
 .online-library-view {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.55rem;
   height: calc(100dvh - 10.5rem);
   min-height: 24rem;
 }
@@ -269,19 +401,19 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.375rem 0;
+  padding: 0.25rem 0;
 }
 
 .bar-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  height: 32px;
-  padding: 0 0.625rem;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--card-bg);
-  color: var(--text);
+  height: 34px;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  border: none;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
@@ -298,9 +430,9 @@ onMounted(() => {
 }
 
 .bar-title {
-  font-size: 0.9375rem;
+  font-size: 0.95rem;
   font-weight: 600;
-  color: var(--text);
+  color: var(--md-on-surface);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -309,11 +441,11 @@ onMounted(() => {
 .bar-count {
   font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
   font-size: 0.72rem;
-  padding: 0.1rem 0.4rem;
-  border-radius: 5px;
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
+  font-weight: 600;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
   flex-shrink: 0;
 }
 
@@ -325,30 +457,30 @@ onMounted(() => {
 }
 
 .bar-icon-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--card-bg);
-  color: var(--text);
+  border-radius: 999px;
+  border: none;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
   cursor: pointer;
 }
 
 .slim-progress {
   width: 100%;
-  height: 2px;
+  height: 3px;
   border-radius: 999px;
-  background: var(--surface-subtle);
+  background: var(--md-surface-container);
   overflow: hidden;
   flex-shrink: 0;
 }
 
 .slim-progress-bar {
   height: 100%;
-  background: var(--primary);
+  background: var(--md-primary);
   transition: width 0.2s ease;
 }
 
@@ -362,16 +494,21 @@ onMounted(() => {
 .search-shell {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  height: 36px;
-  padding: 0 0.7rem;
-  border-radius: 8px;
-  background: var(--card-bg);
-  border: 1px solid var(--border);
+  gap: 0.5rem;
+  height: 38px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  background: var(--md-surface-container);
+  border: 1px solid transparent;
+}
+
+.search-shell:focus-within {
+  border-color: var(--md-primary);
+  background: var(--md-surface-container-low);
 }
 
 .search-icon {
-  color: var(--text-secondary);
+  color: var(--md-on-surface-variant);
   flex-shrink: 0;
 }
 
@@ -380,22 +517,22 @@ onMounted(() => {
   min-width: 0;
   border: none;
   background: transparent;
-  color: var(--text);
+  color: var(--md-on-surface);
   font-size: 0.84rem;
   outline: none;
 }
 
 .search-input::placeholder {
-  color: var(--text-secondary);
+  color: var(--md-on-surface-variant);
 }
 
 .search-clear {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
   border: none;
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -414,13 +551,13 @@ onMounted(() => {
 .filter-chip,
 .brand-chip {
   flex-shrink: 0;
-  height: 28px;
-  padding: 0 0.65rem;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--card-bg);
-  color: var(--text-secondary);
-  font-size: 0.75rem;
+  height: 30px;
+  padding: 0 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface-variant);
+  font-size: 0.76rem;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -429,20 +566,20 @@ onMounted(() => {
 
 .filter-chip.active,
 .brand-chip.active {
-  background: var(--primary);
-  color: var(--primary-contrast);
-  border-color: var(--primary);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-color: transparent;
+  font-weight: 600;
 }
 
 .warning-banner {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  color: var(--text);
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
   font-size: 0.78rem;
   flex-shrink: 0;
 }
@@ -453,11 +590,11 @@ onMounted(() => {
 }
 
 .inline-action {
-  padding: 0.2rem 0.5rem;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--text);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: none;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
   font-size: 0.75rem;
   cursor: pointer;
 }
@@ -475,10 +612,10 @@ onMounted(() => {
   align-items: center;
   gap: 0.625rem;
   padding: 1.5rem;
-  border-radius: 12px;
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border-radius: 16px;
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
   font-size: 0.85rem;
   text-align: center;
 }
@@ -487,6 +624,118 @@ onMounted(() => {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+}
+
+.preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.preview-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.preview-chip {
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 0.18rem 0.55rem;
+  border-radius: 8px;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+}
+
+.preview-chip--primary {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.preview-desc {
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--md-on-surface-variant);
+}
+
+.spec-table {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--md-surface);
+}
+
+.spec-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.625rem 0.85rem;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+
+.spec-row:last-child {
+  border-bottom: none;
+}
+
+.spec-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+}
+
+.spec-value {
+  font-size: 0.8rem;
+  color: var(--md-on-surface);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.mono {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+}
+
+.preview-loading {
+  font-size: 0.85rem;
+  color: var(--md-on-surface-variant);
+  text-align: center;
+  padding: 1rem 0;
+}
+
+.preview-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.dialog-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 36px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: none;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dialog-btn--ghost {
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+}
+
+.dialog-btn--primary {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.dialog-btn--primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .spin-icon {

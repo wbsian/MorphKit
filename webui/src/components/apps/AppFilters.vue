@@ -174,8 +174,9 @@ const toggleSystemApps = () => emit('update:showSystemApps', !props.showSystemAp
 }
 
 .filter-tab.active {
-  background: var(--primary);
-  color: var(--primary-contrast);
-  border-color: var(--primary);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-color: transparent;
+  font-weight: 600;
 }
 </style>

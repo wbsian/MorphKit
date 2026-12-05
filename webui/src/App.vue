@@ -402,7 +402,8 @@ onUnmounted(() => {
   left: 0;
   z-index: 0;
   border-radius: 0.5rem;
-  background: var(--surface-subtle);
+  background: var(--md-primary-container);
+  border-radius: 999px;
   box-shadow: none;
   pointer-events: none;
   will-change: transform;
@@ -452,7 +453,7 @@ onUnmounted(() => {
 .nav-item.active {
   /* 高亮底由 .nav-thumb 负责，这里只改配色，避免出现两个指示器 */
   background: transparent;
-  color: var(--primary);
+  color: var(--md-on-primary-container);
 }
 
 .nav-item.active svg {
@@ -462,6 +463,10 @@ onUnmounted(() => {
 .nav-label {
   font-size: 0.75rem;
   font-weight: 500;
+}
+
+.nav-item.active .nav-label {
+  font-weight: 600;
 }
 
 /*
