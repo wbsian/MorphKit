@@ -219,8 +219,7 @@ async function deleteTemplateConfirm(name: string) {
       }
     )
 
-    configStore.deleteTemplate(name)
-    await configStore.saveConfig()
+    await configStore.saveConfig(() => configStore.deleteTemplate(name))
     toast(t('templates.messages.deleted'))
   } catch (e) {
     if (e === 'cancel') return

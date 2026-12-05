@@ -30,5 +30,6 @@ export const STORAGE_KEYS = {
   onlineTemplatesDetailPrefix: `${MODULE_ID}_online_templates_details_v2`,
 } as const
 
-export const NAVIGATE_TO_PAGE_KEY: InjectionKey<(pageId: PageId) => void> =
-  Symbol('morphkit-navigate-to-page')
+export const NAVIGATE_TO_PAGE_KEY: InjectionKey<(pageId: PageId) => void> = Symbol(
+  'morphkit-navigate-to-page'
+)

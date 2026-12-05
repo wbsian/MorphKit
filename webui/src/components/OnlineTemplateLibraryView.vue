@@ -168,7 +168,9 @@
     >
       <div v-if="previewRecord" class="preview-body">
         <div class="preview-badges">
-          <span class="preview-chip">{{ t(`templates.categories.${previewRecord.category}`) }}</span>
+          <span class="preview-chip">{{
+            t(`templates.categories.${previewRecord.category}`)
+          }}</span>
           <span v-if="previewRecord.brand" class="preview-chip preview-chip--primary">
             {{ previewRecord.brand }}
           </span>
@@ -198,7 +200,11 @@
 
       <template #footer>
         <div class="preview-footer">
-          <button type="button" class="dialog-btn dialog-btn--ghost" @click="previewVisible = false">
+          <button
+            type="button"
+            class="dialog-btn dialog-btn--ghost"
+            @click="previewVisible = false"
+          >
             {{ t('common.cancel') }}
           </button>
           <button

@@ -374,11 +374,11 @@ async function handleImport() {
       )
     }
 
-    for (const [name, template] of Object.entries(parsedTemplates)) {
-      configStore.setTemplate(name, template, { replace: true })
-    }
-
-    await configStore.saveConfig()
+    await configStore.saveConfig(() => {
+      for (const [name, template] of Object.entries(parsedTemplates)) {
+        configStore.setTemplate(name, template, { replace: true })
+      }
+    })
     toast(t('templates.transfer.import.success', { count: Object.keys(parsedTemplates).length }))
     visible.value = false
   } catch (error) {
@@ -483,8 +483,10 @@ async function saveCurrentDeviceTemplate() {
       )
     }
 
-    configStore.setTemplate(templateName, deviceTemplate.value, { replace: true })
-    await configStore.saveConfig()
+    const template = deviceTemplate.value
+    await configStore.saveConfig(() =>
+      configStore.setTemplate(templateName, template, { replace: true })
+    )
     toast(t('templates.transfer.device.save_success'))
     visible.value = false
   } catch (error) {

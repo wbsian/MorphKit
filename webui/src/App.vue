@@ -21,6 +21,7 @@
             v-for="page in nav.pages.value"
             :key="page.id"
             :aria-hidden="nav.activePage.value !== page.id"
+            :inert="nav.activePage.value !== page.id"
             class="page-panel"
           >
             <div
@@ -64,6 +65,7 @@
         v-for="page in nav.pages.value"
         :key="page.id"
         :class="['nav-item', { active: nav.activePage.value === page.id }]"
+        :aria-current="nav.activePage.value === page.id ? 'page' : undefined"
         @pointerdown="primePage(page.id)"
         @click.stop="handleNavClick(page.id)"
       >
@@ -78,6 +80,7 @@
 import { computed, defineComponent, h, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useSettingsStore } from './stores/settings'
 import { applyThemeToDocument } from './utils/theme'
+import { useI18n } from './utils/i18n'
 import { NAVIGATE_TO_PAGE_KEY } from './constants/module'
 import { usePageNavigation, PAGE_INDEX_BY_ID } from './composables/usePageNavigation'
 import { usePageSwipe } from './composables/usePageSwipe'
@@ -107,6 +110,7 @@ let mediaQueryListener: ((event: { matches: boolean }) => void) | null = null
 const pageStageRef = ref<HTMLElement | null>(null)
 const bottomNavRef = ref<HTMLElement | null>(null)
 const settingsStore = useSettingsStore()
+const { locale } = useI18n()
 const systemPrefersDark = ref(window.matchMedia('(prefers-color-scheme: dark)').matches)
 
 const isDark = computed(() => {
@@ -172,6 +176,13 @@ function primePage(pageId: PageId) {
 
 // Theme
 watch(isDark, (v) => applyThemeToDocument(v), { immediate: true })
+watch(
+  locale,
+  (value) => {
+    document.documentElement.lang = value === 'zh' ? 'zh-CN' : value
+  },
+  { immediate: true }
+)
 
 // Lifecycle
 function syncWidth() {
@@ -224,11 +235,13 @@ onUnmounted(() => {
   height: 100dvh;
   min-height: 0;
   background: var(--background);
-  padding: 0 var(--safe-area-inset-right) var(--safe-area-inset-bottom) var(--safe-area-inset-left);
+  padding: 0 var(--safe-area-inset-right, env(safe-area-inset-right, 0px))
+    var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+    var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
 }
 
 .app-header {
-  padding-top: calc(var(--safe-area-inset-top) + 1rem);
+  padding-top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 1rem);
   padding-left: 1rem;
   padding-right: 1rem;
   padding-bottom: 1rem;
@@ -370,7 +383,9 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-around;
   align-items: center;
-  padding: var(--nav-pad-y) 0;
+  padding: var(--nav-pad-y) var(--safe-area-inset-right, env(safe-area-inset-right, 0px))
+    calc(var(--nav-pad-y) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))
+    var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   /* 横向拖动留给指针手势（滑块切页），纵向仍允许系统滚动/手势 */
   touch-action: pan-y;
   border-radius: 0;
@@ -398,7 +413,7 @@ onUnmounted(() => {
 .nav-thumb {
   position: absolute;
   top: var(--nav-pad-y);
-  bottom: var(--nav-pad-y);
+  bottom: calc(var(--nav-pad-y) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   left: 0;
   z-index: 0;
   border-radius: 0.5rem;
@@ -485,7 +500,7 @@ onUnmounted(() => {
     right: auto;
     transform: translateX(-50%);
     width: min(32rem, calc(100vw - 2rem));
-    bottom: calc(0.75rem + var(--safe-area-inset-bottom, 0px));
+    bottom: calc(0.75rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
     padding: var(--nav-pad-y);
     gap: 0.25rem;
     border-radius: 1.25rem;
@@ -500,6 +515,10 @@ onUnmounted(() => {
   .bottom-nav .nav-item {
     flex: 1 1 0;
     min-width: 0;
+  }
+
+  .nav-thumb {
+    bottom: var(--nav-pad-y);
   }
 }
 </style>

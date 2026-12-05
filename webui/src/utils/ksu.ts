@@ -96,6 +96,23 @@ export async function execCommand(command: string): Promise<string> {
   }
 }
 
+export async function clearAppData(packageName: string): Promise<void> {
+  const { base, userId } = parsePackageUser(packageName)
+  if (
+    packageName !== packageName.trim() ||
+    !/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/i.test(base) ||
+    !Number.isInteger(userId) ||
+    userId > 0x7fffffff
+  ) {
+    throw new Error('Invalid Android package or user ID')
+  }
+
+  const result = await execCommand(`pm clear --user ${userId} ${shellQuotePath(base)}`)
+  if (result.trim() !== 'Success') {
+    throw new Error(result.trim() || 'Android did not confirm that app data was cleared')
+  }
+}
+
 // 读取文件
 export async function readFile(path: string): Promise<string> {
   // 开发模式返回模拟数据

@@ -10,6 +10,8 @@
     :title="dialogTitle"
     width="90%"
     :close-on-click-modal="false"
+    :close-on-press-escape="!clearingAppData"
+    :show-close="!clearingAppData"
     :append-to-body="true"
     :destroy-on-close="true"
     :z-index="2001"
@@ -103,20 +105,39 @@
     </div>
 
     <template #footer>
-      <el-button @click="visible = false">{{ t('common.cancel') }}</el-button>
-      <el-button type="primary" @click="saveAppConfig">{{ t('common.confirm') }}</el-button>
+      <div class="dialog-footer">
+        <el-button
+          v-if="app?.installed === true"
+          type="danger"
+          plain
+          :loading="clearingAppData"
+          @click="confirmClearAppData"
+        >
+          {{ t('apps.clear_data.action') }}
+        </el-button>
+        <div class="dialog-footer-config">
+          <el-button :disabled="clearingAppData" @click="visible = false">
+            {{ t('common.cancel') }}
+          </el-button>
+          <el-button type="primary" :disabled="clearingAppData" @click="saveAppConfig">
+            {{ t('common.confirm') }}
+          </el-button>
+        </div>
+      </div>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useConfigStore } from '../../stores/config'
 import { useI18n } from '../../utils/i18n'
 import { toast } from 'kernelsu-alt'
 import type { InstalledApp, AppConfig } from '../../types'
 import { provideDeviceFakerForm } from '../../composables/useDeviceFakerForm'
 import DeviceFakerFormFields from '../shared/DeviceFakerFormFields.vue'
+import { useLazyMessageBox } from '../../utils/elementPlus'
+import { clearAppData } from '../../utils/ksu'
 import {
   configKeyScope,
   configWriteKey,
@@ -141,6 +162,7 @@ const emit = defineEmits<{ 'update:modelValue': [boolean]; saved: [] }>()
 
 const configStore = useConfigStore()
 const { t } = useI18n()
+const getMessageBox = useLazyMessageBox()
 
 const templates = computed(() => configStore.getTemplates())
 const visible = computed({
@@ -149,6 +171,7 @@ const visible = computed({
 })
 
 const activeTab = ref<'template' | 'custom'>('custom')
+const clearingAppData = ref(false)
 
 const hasCustomConfig = ref(false)
 const hasTemplateConfig = ref(false)
@@ -374,14 +397,9 @@ async function removeCustomConfig() {
     return
   }
 
-  removeOwnAppEntries(packageName)
-  hasCustomConfig.value = false
-  customInherited.value = false
-  originalCustomConfig.value = null
-  resetForm()
-
   try {
-    await configStore.saveConfig()
+    await configStore.saveConfig(() => removeOwnAppEntries(packageName))
+    syncFromExistingConfig()
     toast(t('apps.messages.custom_config_removed'))
   } catch {
     toast(t('common.failed'))
@@ -397,45 +415,18 @@ async function removeTemplateConfig() {
     return
   }
 
-  removeOwnTemplateEntries(packageName)
-  hasTemplateConfig.value = false
-  templateInherited.value = false
-  originalTemplateName.value = null
-  selectedTemplate.value = ''
-
   try {
-    await configStore.saveConfig()
+    await configStore.saveConfig(() => removeOwnTemplateEntries(packageName))
+    syncFromExistingConfig()
     toast(t('apps.messages.template_config_removed'))
   } catch {
     toast(t('common.failed'))
   }
 }
 
-async function saveAppConfig() {
-  if (!props.app) return
-
-  const packageName = props.app.packageName
-  const writeKey = configWriteKey(packageName, resolvedConfigKey.value)
-
-  // 只是继承主应用的条目时，「取消勾选/移除」在本实例里没有可删的东西：不阻断保存其他改动，
-  // 只在结束后提示原因（裸 base 键绝不能由分身删改）。
-  const keepsInheritedTemplate =
-    !hasTemplateConfig.value && templateInherited.value && !hasOwnTemplateEntry(packageName)
-  const keepsInheritedCustom =
-    !hasCustomConfig.value && customInherited.value && !hasOwnAppEntry(packageName)
-
+function applyAppConfig(packageName: string, writeKey: string) {
   if (hasTemplateConfig.value) {
-    if (!selectedTemplate.value) {
-      toast(t('apps.messages.select_template'))
-      return
-    }
-
     const targetName = selectedTemplate.value
-    if (!templates.value[targetName]) {
-      toast(t('apps.messages.select_template'))
-      return
-    }
-
     // 只有「换了模板」或「新启用模板配置」才写盘：原模板未变时不重复写，
     // 尤其不能把继承自主应用的裸 base 键误固化成该分身的自有条目。
     const templateSelectionChanged =
@@ -481,9 +472,28 @@ async function saveAppConfig() {
   } else {
     removeOwnAppEntries(packageName)
   }
+}
+
+async function saveAppConfig() {
+  if (!props.app) return
+
+  if (hasTemplateConfig.value && !templates.value[selectedTemplate.value]) {
+    toast(t('apps.messages.select_template'))
+    return
+  }
+
+  const packageName = props.app.packageName
+  const writeKey = configWriteKey(packageName, resolvedConfigKey.value)
+
+  // 只是继承主应用的条目时，「取消勾选/移除」在本实例里没有可删的东西：不阻断保存其他改动，
+  // 只在结束后提示原因（裸 base 键绝不能由分身删改）。
+  const keepsInheritedTemplate =
+    !hasTemplateConfig.value && templateInherited.value && !hasOwnTemplateEntry(packageName)
+  const keepsInheritedCustom =
+    !hasCustomConfig.value && customInherited.value && !hasOwnAppEntry(packageName)
 
   try {
-    await configStore.saveConfig()
+    await configStore.saveConfig(() => applyAppConfig(packageName, writeKey))
     if (keepsInheritedTemplate || keepsInheritedCustom) {
       // 其他改动已保存；被继承的那一份无法在本实例内移除，单独提示
       notifyInherited()
@@ -496,6 +506,45 @@ async function saveAppConfig() {
     toast(t('common.failed'))
   }
 }
+
+async function confirmClearAppData() {
+  const app = props.app
+  if (app?.installed !== true || clearingAppData.value) return
+
+  const { base, userId } = parsePackageUser(app.packageName)
+  const name = app.appName || base
+  clearingAppData.value = true
+  try {
+    const messageBox = await getMessageBox()
+    if (!clearingAppData.value || !visible.value || props.app !== app) return
+    await messageBox.confirm(
+      t('apps.clear_data.confirm', { name, package: base, user: String(userId) }),
+      t('apps.clear_data.action'),
+      {
+        type: 'warning',
+        confirmButtonText: t('apps.clear_data.action'),
+        confirmButtonType: 'danger',
+        cancelButtonText: t('common.cancel'),
+        autofocus: false,
+        closeOnClickModal: false,
+      }
+    )
+
+    if (!clearingAppData.value || !visible.value || props.app !== app) return
+    await clearAppData(app.packageName)
+    toast(t('apps.clear_data.success', { name }))
+  } catch (error) {
+    if (error === 'cancel' || error === 'close') return
+    console.error('Failed to clear app data:', error)
+    toast(t('apps.clear_data.failed', { name }))
+  } finally {
+    clearingAppData.value = false
+  }
+}
+
+onBeforeUnmount(() => {
+  clearingAppData.value = false
+})
 
 watch(
   () => [props.app, visible.value],
@@ -595,6 +644,17 @@ watch(selectedTemplate, (val) => {
   border-top: 1px solid var(--border);
   display: flex;
   justify-content: flex-start;
+}
+
+.dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.dialog-footer-config {
+  margin-inline-start: auto;
 }
 </style>
 

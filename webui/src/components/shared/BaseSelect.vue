@@ -9,11 +9,15 @@
     <button
       ref="triggerRef"
       type="button"
+      role="combobox"
       class="base-select__trigger"
       :aria-label="ariaLabel"
       aria-haspopup="listbox"
       :aria-expanded="open ? 'true' : 'false'"
+      :aria-controls="open ? menuId : undefined"
+      :aria-activedescendant="open && activeIndex >= 0 ? optionId(activeIndex) : undefined"
       @click.stop="toggle"
+      @keydown="onTriggerKeydown"
     >
       <span class="base-select__value">{{ currentLabel }}</span>
       <ChevronDown :size="14" :class="['base-select__arrow', { 'is-open': open }]" />
@@ -24,13 +28,20 @@
     <Teleport to="body">
       <div v-if="open" class="base-select__backdrop" @click="close" />
       <transition name="base-select-pop">
-        <ul v-if="open" class="base-select__menu" role="listbox" :style="menuStyle">
+        <ul v-if="open" :id="menuId" class="base-select__menu" role="listbox" :style="menuStyle">
           <li
-            v-for="opt in options"
+            v-for="(opt, index) in options"
+            :id="optionId(index)"
             :key="String(opt.value)"
             role="option"
             :aria-selected="opt.value === modelValue"
-            :class="['base-select__option', { 'is-selected': opt.value === modelValue }]"
+            :class="[
+              'base-select__option',
+              {
+                'is-selected': opt.value === modelValue,
+                'is-active': index === activeIndex,
+              },
+            ]"
             @click.stop="select(opt.value)"
           >
             <span class="base-select__option-label">{{ opt.label }}</span>
@@ -44,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { Check, ChevronDown } from '@lucide/vue'
 
 interface SelectOption {
@@ -68,7 +79,13 @@ const FLIP_SPACE_PX = 268
 
 const triggerRef = ref<HTMLElement | null>(null)
 const open = ref(false)
+const menuId = useId()
+const activeIndex = ref(-1)
 const menuStyle = ref<Record<string, string>>({})
+
+function optionId(index: number) {
+  return `${menuId}-option-${index}`
+}
 
 const currentLabel = computed(
   () => props.options.find((o) => o.value === props.modelValue)?.label ?? String(props.modelValue)
@@ -88,6 +105,7 @@ function show() {
     }
     menuStyle.value = base
   }
+  activeIndex.value = props.options.findIndex((option) => option.value === props.modelValue)
   open.value = true
 }
 
@@ -115,8 +133,39 @@ function onKeydown(event: KeyboardEvent) {
   if (open.value && event.key === 'Escape') close()
 }
 
-function onViewportChange() {
+function onTriggerKeydown(event: KeyboardEvent) {
+  if (event.key === 'Tab') {
+    close()
+    return
+  }
+  if (open.value && (event.key === 'Enter' || event.key === ' ')) {
+    const option = props.options[activeIndex.value]
+    if (option) {
+      event.preventDefault()
+      select(option.value)
+    }
+    return
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  event.preventDefault()
+  if (!open.value) {
+    show()
+  } else if (props.options.length) {
+    const delta = event.key === 'ArrowDown' ? 1 : -1
+    const lastIndex = props.options.length - 1
+    activeIndex.value =
+      activeIndex.value < 0
+        ? delta > 0
+          ? 0
+          : lastIndex
+        : Math.min(lastIndex, Math.max(0, activeIndex.value + delta))
+    document.getElementById(optionId(activeIndex.value))?.scrollIntoView({ block: 'nearest' })
+  }
+}
+
+function onViewportChange(event: Event) {
   // 滚动/旋转/缩放时不追踪位置（与常见移动端 popper 一致），直接收起
+  if (event.target === document.getElementById(menuId)) return
   if (open.value) close()
 }
 
@@ -247,6 +296,12 @@ onBeforeUnmount(() => {
 .dark .base-select__option:hover {
   color: var(--el-text-color-primary);
   background-color: var(--el-fill-color);
+}
+
+.base-select__option.is-active {
+  background: var(--surface-subtle);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
 }
 
 .base-select__option.is-selected,

@@ -78,9 +78,7 @@
               @click="emit('import', entry.item.id)"
             >
               <LoaderCircle
-                v-if="
-                  importingIds.includes(entry.item.id) || entry.item.detailStatus !== 'ready'
-                "
+                v-if="importingIds.includes(entry.item.id) || entry.item.detailStatus !== 'ready'"
                 :size="14"
                 class="spin-icon"
               />
@@ -198,8 +196,8 @@ watch(
 
 onMounted(() => {
   syncViewportSize()
-  if (typeof ResizeObserver !== 'undefined' && viewportRef.value) {
-    const observer = new ResizeObserver(() => syncViewportSize())
+  if (typeof window.ResizeObserver !== 'undefined' && viewportRef.value) {
+    const observer = new window.ResizeObserver(() => syncViewportSize())
     observer.observe(viewportRef.value)
     cleanupResizeObserver = () => observer.disconnect()
   } else {

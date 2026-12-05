@@ -16,7 +16,9 @@
           </span>
         </div>
         <p class="template-device">
-          {{ [template.brand, template.model].filter(Boolean).join(' ') || template.device || '--' }}
+          {{
+            [template.brand, template.model].filter(Boolean).join(' ') || template.device || '--'
+          }}
         </p>
       </div>
 
@@ -163,14 +165,16 @@ const compactTags = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   background: var(--md-surface-container);
   border: none;
   border-radius: 0.5rem;
   color: var(--text);
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.12s ease;
+  transition:
+    background-color 0.15s ease,
+    transform 0.12s ease;
   -webkit-tap-highlight-color: transparent;
 }
 

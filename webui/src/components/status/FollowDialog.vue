@@ -8,7 +8,7 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="`关于 ${MODULE_NAME}`"
+    :title="t('status.about', { name: MODULE_NAME })"
     width="90%"
     :close-on-click-modal="true"
     :append-to-body="true"
@@ -24,7 +24,7 @@
         </div>
         <div class="about-meta">
           <div class="about-name">{{ MODULE_NAME }}</div>
-          <div class="about-desc">Zygisk 进程级设备身份与系统属性伪装模块</div>
+          <div class="about-desc">{{ t('status.description') }}</div>
         </div>
       </div>
 
@@ -33,7 +33,7 @@
           <div class="about-item-left">
             <User :size="18" class="about-item-icon" />
             <div class="about-item-text">
-              <span class="about-item-label">作者</span>
+              <span class="about-item-label">{{ t('status.follow.author') }}</span>
               <span class="about-item-value">{{ MODULE_AUTHOR }} (github.com/wbsian)</span>
             </div>
           </div>
@@ -44,7 +44,7 @@
           <div class="about-item-left">
             <Code2 :size="18" class="about-item-icon" />
             <div class="about-item-text">
-              <span class="about-item-label">项目仓库</span>
+              <span class="about-item-label">{{ t('status.follow.repository') }}</span>
               <span class="about-item-value mono">wbsian/MorphKit</span>
             </div>
           </div>
@@ -55,8 +55,10 @@
           <div class="about-item-left">
             <Scale :size="18" class="about-item-icon" />
             <div class="about-item-text">
-              <span class="about-item-label">开源许可与上游</span>
-              <span class="about-item-value">GPL-3.0-or-later · 基于 Seyud/device_faker</span>
+              <span class="about-item-label">{{ t('status.license_upstream') }}</span>
+              <span class="about-item-value">
+                GPL-3.0-or-later · {{ t('status.based_on', { name: 'Seyud/device_faker' }) }}
+              </span>
             </div>
           </div>
           <ExternalLink :size="15" class="about-item-arrow" />

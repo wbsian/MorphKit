@@ -80,7 +80,12 @@
             <p class="setting-desc">{{ t('settings.module.debug.desc') }}</p>
           </div>
         </div>
-        <el-switch v-model="debugMode" class="setting-control-switch" @change="onDebugChange" />
+        <el-switch
+          :model-value="configStore.config.debug === true"
+          :disabled="configStore.saving"
+          class="setting-control-switch"
+          @change="onDebugChange"
+        />
       </div>
 
       <div class="setting-item setting-item-horizontal">
@@ -89,12 +94,18 @@
             <Trash2 :size="20" />
           </div>
           <div class="setting-text">
-            <h3 class="setting-name">重置全部配置</h3>
-            <p class="setting-desc">清空当前所有预置或已保存的模板与应用伪装规则</p>
+            <h3 class="setting-name">{{ t('settings.module.reset.title') }}</h3>
+            <p class="setting-desc">{{ t('settings.module.reset.description') }}</p>
           </div>
         </div>
-        <el-button type="danger" plain size="small" :loading="resetting" @click="confirmResetConfig">
-          清空
+        <el-button
+          type="danger"
+          plain
+          size="small"
+          :loading="resetting"
+          @click="confirmResetConfig"
+        >
+          {{ t('settings.module.reset.action') }}
         </el-button>
       </div>
     </div>
@@ -137,7 +148,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed, onActivated } from 'vue'
+import { ref, computed, onActivated } from 'vue'
 import { Moon, Globe, Bug, FileUp, Trash2 } from '@lucide/vue'
 import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
@@ -146,8 +157,8 @@ import { toast } from 'kernelsu-alt'
 import { useLazyMessageBox } from '../utils/elementPlus'
 import type { Template } from '../types'
 import { parseFirstTemplateFromToml } from '../utils/templateTransfer'
-import { readZipEntries } from '../utils/zipReader'
-import { convertZipEntriesToTemplate } from '../utils/propsToTemplate'
+import { readZipSystemProp } from '../utils/zipReader'
+import { convertPropertyTextToTemplate } from '../utils/propsToTemplate'
 
 const configStore = useConfigStore()
 const settingsStore = useSettingsStore()
@@ -155,7 +166,6 @@ const { t } = useI18n()
 
 const currentTheme = ref(settingsStore.theme)
 const currentLanguage = ref(settingsStore.language)
-const debugMode = ref(configStore.config.debug || false)
 
 const convertDialogVisible = ref(false)
 const converting = ref(false)
@@ -190,25 +200,22 @@ async function confirmResetConfig() {
   if (resetting.value) return
   try {
     const messageBox = await getMessageBox()
-    await messageBox.confirm(
-      '确定清空所有已保存的模板与应用伪装配置吗？此操作无法撤销。',
-      '重置全部配置',
-      {
-        confirmButtonText: '确定清空',
-        cancelButtonText: t('common.cancel'),
-        type: 'warning',
-      }
-    )
+    await messageBox.confirm(t('settings.module.reset.confirm'), t('settings.module.reset.title'), {
+      confirmButtonText: t('settings.module.reset.action'),
+      cancelButtonText: t('common.cancel'),
+      type: 'warning',
+    })
   } catch {
     return
   }
 
   resetting.value = true
   try {
-    configStore.config.templates = {}
-    configStore.config.apps = []
-    await configStore.saveConfig()
-    toast('已清空全部配置')
+    await configStore.saveConfig(() => {
+      configStore.config.templates = {}
+      configStore.config.apps = []
+    })
+    toast(t('settings.module.reset.success'))
   } catch {
     toast(t('settings.messages.save_failed'))
   } finally {
@@ -217,9 +224,10 @@ async function confirmResetConfig() {
 }
 
 async function onDebugChange(value: boolean) {
-  configStore.config.debug = value
   try {
-    await configStore.saveConfig()
+    await configStore.saveConfig(() => {
+      configStore.config.debug = value
+    })
     toast(value ? t('settings.messages.debug_enabled') : t('settings.messages.debug_disabled'))
   } catch {
     toast(t('settings.messages.save_failed'))
@@ -262,8 +270,7 @@ async function startConversion() {
 
   try {
     // ZIP 在 WebView 内直接解析：不落盘、不 fork CLI、不依赖 manager 版本
-    const entries = await readZipEntries(await file.arrayBuffer())
-    const { name, template, toml } = convertZipEntriesToTemplate(entries)
+    const { name, template, toml } = convertPropertyTextToTemplate(await readZipSystemProp(file))
     convertedTemplate.value = template
     convertedTemplateName.value = name
     convertedContent.value = toml
@@ -283,11 +290,13 @@ async function saveConvertedTemplate() {
     toast(t('settings.dialog.result.template_name_placeholder'))
     return
   }
-  if (!convertedTemplate.value) return
+  const template = convertedTemplate.value
+  if (!template) return
 
   try {
-    configStore.setTemplate(convertedTemplateName.value, convertedTemplate.value)
-    await configStore.saveConfig()
+    await configStore.saveConfig(() =>
+      configStore.setTemplate(convertedTemplateName.value, template)
+    )
     toast(t('settings.messages.template_saved'))
     convertDialogVisible.value = false
   } catch (err) {
@@ -298,21 +307,10 @@ async function saveConvertedTemplate() {
 }
 
 // 监听配置变化（只创建一次监听器）
-watch(
-  () => configStore.config.debug,
-  (newDebug: boolean | undefined) => {
-    const newValue = newDebug || false
-    if (debugMode.value !== newValue) {
-      debugMode.value = newValue
-    }
-  }
-)
-
 // KeepAlive 激活时同步最新配置
 onActivated(() => {
   currentTheme.value = settingsStore.theme
   currentLanguage.value = settingsStore.language
-  debugMode.value = configStore.config.debug || false
 })
 </script>
 

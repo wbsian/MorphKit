@@ -26,6 +26,7 @@ export const messages = {
       load_failed: '配置加载失败',
       empty_content: '配置为空，未写入',
       save_verify_failed: '保存后校验失败',
+      save_busy: '配置正在加载或保存，请稍后重试',
       backup_used: '已使用本地备份恢复配置',
       backup_failed: '本地备份不可用，配置加载失败',
     },
@@ -37,6 +38,16 @@ export const messages = {
     },
     status: {
       title: '主页',
+      description: '按应用配置机型与系统属性。修改配置后，重启目标应用即可生效。',
+      config_path: '配置文件路径',
+      build_id: '构建标识',
+      about: '关于 {name}',
+      about_details: '作者 {author} · 项目仓库与 GPL-3.0 许可',
+      license_upstream: '开源许可与上游',
+      based_on: '基于 {name}',
+      cow_properties: 'COW 属性',
+      dynamic_dpi: '动态 DPI',
+      unload_after_setup: '零驻留',
       items: {
         module_status: '模块信息',
         module_version: '模块版本',
@@ -349,6 +360,13 @@ export const messages = {
         scope_fallback: '生效范围：主应用 + 所有分身（回退）',
         scope_clone: '生效范围：仅分身 user {uid}',
       },
+      clear_data: {
+        action: '清除应用数据',
+        confirm:
+          '将清除 {name}（{package}，Android 用户 {user}）的登录状态、缓存和应用内文件。下次打开时会重新初始化本地数据。此操作无法撤销。',
+        success: '已清除 {name} 的应用数据',
+        failed: '无法清除 {name} 的应用数据',
+      },
       messages: {
         select_template: '请选择模板',
         saved: '配置已保存',
@@ -378,6 +396,13 @@ export const messages = {
       },
       module: {
         title: '模块设置',
+        reset: {
+          title: '重置全部配置',
+          description: '清空当前所有预置或已保存的模板与应用伪装规则',
+          action: '清空',
+          confirm: '确定清空所有已保存的模板与应用伪装配置吗？此操作无法撤销。',
+          success: '已清空全部配置',
+        },
         force_denylist_unmount: {
           label: '默认强制卸载挂载点',
           desc: '为目标应用启用 Zygisk 的 FORCE_DENYLIST_UNMOUNT',
@@ -435,6 +460,7 @@ export const messages = {
       load_failed: 'Failed to load configuration',
       empty_content: 'Configuration is empty, nothing written',
       save_verify_failed: 'Save verification failed',
+      save_busy: 'Configuration is loading or saving. Try again in a moment.',
       backup_used: 'Recovered configuration from local backup',
       backup_failed: 'Local backup unavailable, configuration load failed',
     },
@@ -446,6 +472,17 @@ export const messages = {
     },
     status: {
       title: 'Home',
+      description:
+        'Set device models and system properties per app. Restart the target app to apply changes.',
+      config_path: 'Configuration file',
+      build_id: 'Build ID',
+      about: 'About {name}',
+      about_details: 'By {author} · Repository and GPL-3.0 license',
+      license_upstream: 'License and upstream project',
+      based_on: 'Based on {name}',
+      cow_properties: 'COW Properties',
+      dynamic_dpi: 'Dynamic DPI',
+      unload_after_setup: 'Unloads after setup',
       items: {
         module_status: 'Module Info',
         module_version: 'Module Version',
@@ -760,6 +797,13 @@ export const messages = {
         scope_fallback: 'Applies to: base app + all clones (fallback)',
         scope_clone: 'Applies to: clone user {uid} only',
       },
+      clear_data: {
+        action: 'Clear App Data',
+        confirm:
+          'Clear sign-in data, cache and in-app files for {name} ({package}, Android user {user})? The app will start with fresh local data the next time it opens. This cannot be undone.',
+        success: 'Cleared app data for {name}',
+        failed: 'Could not clear app data for {name}',
+      },
       messages: {
         select_template: 'Please select a template',
         saved: 'Config saved',
@@ -790,6 +834,13 @@ export const messages = {
       },
       module: {
         title: 'Module Settings',
+        reset: {
+          title: 'Reset Configuration',
+          description: 'Clear all built-in and saved templates and app spoofing rules',
+          action: 'Clear',
+          confirm: 'Clear all saved templates and app spoofing rules? This cannot be undone.',
+          success: 'Configuration cleared',
+        },
         force_denylist_unmount: {
           label: 'Default Force Denylist Unmount',
           desc: 'Enable Zygisk FORCE_DENYLIST_UNMOUNT for target apps',
@@ -847,6 +898,7 @@ export const messages = {
       load_failed: 'Konfigürasyon yüklenirken bir hata oluştu.',
       empty_content: 'Konfigürasyon boş, hiçbir şey yazılmadı.',
       save_verify_failed: 'Kaydetme doğrulaması başarısız oldu.',
+      save_busy: 'Yapılandırma yükleniyor veya kaydediliyor. Birazdan tekrar deneyin.',
       backup_used: 'Konfigürasyon yerel yedekten kurtarıldı.',
       backup_failed: 'Yerel yedek mevcut değil, konfigürasyon yüklemesi başarısız oldu.',
     },
@@ -858,6 +910,17 @@ export const messages = {
     },
     status: {
       title: 'Ana Sayfa',
+      description:
+        'Cihaz modelini ve sistem özelliklerini uygulamaya göre ayarlayın. Değişiklikleri uygulamak için hedef uygulamayı yeniden başlatın.',
+      config_path: 'Yapılandırma dosyası',
+      build_id: 'Derleme kimliği',
+      about: '{name} hakkında',
+      about_details: 'Geliştirici: {author} · Proje deposu ve GPL-3.0 lisansı',
+      license_upstream: 'Lisans ve kaynak proje',
+      based_on: '{name} tabanlı',
+      cow_properties: 'COW Özellikleri',
+      dynamic_dpi: 'Dinamik DPI',
+      unload_after_setup: 'Kurulumdan sonra bellekten çıkar',
       items: {
         module_status: 'Modül Bilgisi',
         module_version: 'Modül Sürümü',
@@ -1179,6 +1242,13 @@ export const messages = {
         scope_fallback: 'Kapsam: ana uygulama + tüm klonlar (yedek)',
         scope_clone: 'Kapsam: yalnızca klon user {uid}',
       },
+      clear_data: {
+        action: 'Uygulama Verilerini Temizle',
+        confirm:
+          '{name} ({package}, Android kullanıcısı {user}) için oturum bilgileri, önbellek ve uygulama içi dosyalar silinecek. Uygulama bir sonraki açılışta yerel verilerini yeniden oluşturacak. Bu işlem geri alınamaz.',
+        success: '{name} uygulamasının verileri temizlendi',
+        failed: '{name} uygulamasının verileri temizlenemedi',
+      },
       messages: {
         select_template: 'Lütfen bir şablon seçin',
         saved: 'Yapılandırma kaydedildi',
@@ -1209,6 +1279,14 @@ export const messages = {
       },
       module: {
         title: 'Modül Ayarları',
+        reset: {
+          title: 'Yapılandırmayı Sıfırla',
+          description: 'Yerleşik ve kayıtlı tüm şablonları ve uygulama taklit kurallarını temizle',
+          action: 'Temizle',
+          confirm:
+            'Kayıtlı tüm şablonlar ve uygulama taklit kuralları silinsin mi? Bu işlem geri alınamaz.',
+          success: 'Yapılandırma temizlendi',
+        },
         force_denylist_unmount: {
           label: 'Varsayılan Denylist Listesinden Çıkarma',
           desc: 'Hedef uygulamalar için Zygisk FORCE_DENYLIST_UNMOUNT özelliğini etkinleştirin.',
@@ -1324,11 +1402,9 @@ export function useI18n() {
       return path
     }
 
-    let result = value
-    for (const [key, val] of Object.entries(args)) {
-      result = result.replace(`{${key}}`, String(val))
-    }
-    return result
+    return value.replace(/\{([^{}]+)\}/g, (placeholder, key: string) =>
+      Object.prototype.hasOwnProperty.call(args, key) ? String(args[key]) : placeholder
+    )
   }
 
   return {

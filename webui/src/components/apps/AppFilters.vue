@@ -160,7 +160,9 @@ const toggleSystemApps = () => emit('update:showSystemApps', !props.showSystemAp
   color: var(--text-secondary);
   font-size: 0.875rem;
   font-weight: 500;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
   white-space: nowrap;
   text-align: center;
   -webkit-tap-highlight-color: transparent;

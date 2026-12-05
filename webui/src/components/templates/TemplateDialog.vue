@@ -188,15 +188,15 @@ async function saveTemplate() {
       overwriteRenameTarget = true
     }
 
-    if (isRenaming) {
-      configStore.renameTemplate(originalTemplateName, name, template, {
-        overwrite: overwriteRenameTarget,
-      })
-    } else {
-      configStore.setTemplate(name, template, { replace: true })
-    }
-
-    await configStore.saveConfig()
+    await configStore.saveConfig(() => {
+      if (isRenaming) {
+        configStore.renameTemplate(originalTemplateName, name, template, {
+          overwrite: overwriteRenameTarget,
+        })
+      } else {
+        configStore.setTemplate(name, template, { replace: true })
+      }
+    })
     toast(t('templates.messages.saved'))
     emit('saved', name)
     visible.value = false

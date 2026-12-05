@@ -25,16 +25,14 @@
         </div>
       </div>
 
-      <p class="hero-desc">
-        进程级设备身份与系统属性伪装模块。采用 COW 内存写时复制与按需 Companion 调度，注入完成即卸载零驻留，配置修改后重启目标应用即可生效。
-      </p>
+      <p class="hero-desc">{{ t('status.description') }}</p>
 
       <div class="capability-tags">
         <span class="cap-tag">Build JNI</span>
-        <span class="cap-tag">COW 属性</span>
+        <span class="cap-tag">{{ t('status.cow_properties') }}</span>
         <span class="cap-tag">Resetprop</span>
-        <span class="cap-tag">动态 DPI</span>
-        <span class="cap-tag">零驻留</span>
+        <span class="cap-tag">{{ t('status.dynamic_dpi') }}</span>
+        <span class="cap-tag">{{ t('status.unload_after_setup') }}</span>
       </div>
     </section>
 
@@ -71,7 +69,7 @@
         <div class="info-row-left">
           <span class="info-icon-pill"><FolderCog :size="17" /></span>
           <div class="info-text">
-            <span class="info-title">配置文件路径</span>
+            <span class="info-title">{{ t('status.config_path') }}</span>
             <span class="info-sub mono">{{ MODULE_CONFIG_PATH }}</span>
           </div>
         </div>
@@ -81,18 +79,22 @@
         <div class="info-row-left">
           <span class="info-icon-pill"><Cpu :size="17" /></span>
           <div class="info-text">
-            <span class="info-title">构建标识</span>
+            <span class="info-title">{{ t('status.build_id') }}</span>
             <span class="info-sub mono">{{ moduleVersionBuild }}</span>
           </div>
         </div>
       </div>
 
-      <button type="button" class="info-row info-row--clickable" @click="followDialogVisible = true">
+      <button
+        type="button"
+        class="info-row info-row--clickable"
+        @click="followDialogVisible = true"
+      >
         <div class="info-row-left">
           <span class="info-icon-pill info-icon-pill--primary"><Info :size="17" /></span>
           <div class="info-text">
-            <span class="info-title">关于 {{ MODULE_NAME }}</span>
-            <span class="info-sub">作者 {{ MODULE_AUTHOR }} · 项目仓库与 GPL-3.0 许可</span>
+            <span class="info-title">{{ t('status.about', { name: MODULE_NAME }) }}</span>
+            <span class="info-sub">{{ t('status.about_details', { author: MODULE_AUTHOR }) }}</span>
           </div>
         </div>
         <ChevronRight :size="16" class="row-arrow" />
@@ -274,7 +276,9 @@ onActivated(() => {
   border-radius: 1.125rem;
   cursor: pointer;
   text-align: left;
-  transition: background-color 0.15s ease, transform 0.12s ease;
+  transition:
+    background-color 0.15s ease,
+    transform 0.12s ease;
   -webkit-tap-highlight-color: transparent;
 }
 

@@ -39,6 +39,7 @@ export const useConfigStore = defineStore('config', () => {
   const moduleVersion = ref('')
   const moduleAuthor = ref(MODULE_DEFAULT_AUTHOR)
   const loading = ref(false)
+  const saving = ref(false)
   const error = ref<string | null>(null)
   const bootstrapping = ref(false)
   const configReady = ref(false)
@@ -49,13 +50,19 @@ export const useConfigStore = defineStore('config', () => {
   let bootstrapPromise: Promise<void> | null = null
 
   function saveConfigBackup(content: string) {
-    if (typeof localStorage === 'undefined') return
-    localStorage.setItem(CONFIG_BACKUP_KEY, content)
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(CONFIG_BACKUP_KEY, content)
+    } catch {
+      // The backup is optional when the device file is available.
+    }
   }
 
   function loadConfigBackup(): string | null {
-    if (typeof localStorage === 'undefined') return null
-    return localStorage.getItem(CONFIG_BACKUP_KEY)
+    try {
+      return typeof localStorage === 'undefined' ? null : localStorage.getItem(CONFIG_BACKUP_KEY)
+    } catch {
+      return null
+    }
   }
 
   function rebuildTemplateOrder() {
@@ -114,11 +121,31 @@ export const useConfigStore = defineStore('config', () => {
   }
 
   // 保存配置文件
-  async function saveConfig() {
-    loading.value = true
+  async function saveConfig(update?: () => void) {
+    if (saving.value || (update && !configReady.value)) {
+      throw new Error(t('config.save_busy'))
+    }
+
+    saving.value = true
     error.value = null
     try {
-      const configToSave = sanitizeConfigForSave(config.value)
+      const previous = config.value
+      const previousOrder = templateOrder.value
+      let configToSave: Config
+      try {
+        // Config mutators replace whole app/template entries. Copy their containers for the edit.
+        config.value = {
+          ...previous,
+          templates: previous.templates && { ...previous.templates },
+          apps: previous.apps && [...previous.apps],
+        }
+        templateOrder.value = [...previousOrder]
+        update?.()
+        configToSave = sanitizeConfigForSave(config.value)
+      } finally {
+        config.value = previous
+        templateOrder.value = previousOrder
+      }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let content = stringifyToml(configToSave as any)
       if (!content || content.trim().length === 0) {
@@ -128,18 +155,19 @@ export const useConfigStore = defineStore('config', () => {
 
       await writeFile(CONFIG_PATH, content)
 
-      const verifyContent = await readFile(CONFIG_PATH)
-      if (!verifyContent || verifyContent.trim().length === 0) {
+      const verifyContent = import.meta.env.DEV ? content : await readFile(CONFIG_PATH)
+      if (verifyContent.trim() !== content.trim()) {
         throw new Error(t('config.save_verify_failed'))
       }
 
-      parseToml(verifyContent)
+      config.value = parseToml(verifyContent) as Config
+      rebuildTemplateOrder()
       saveConfigBackup(verifyContent)
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e)
       throw e
     } finally {
-      loading.value = false
+      saving.value = false
     }
   }
 
@@ -425,6 +453,7 @@ export const useConfigStore = defineStore('config', () => {
     moduleVersion,
     moduleAuthor,
     loading,
+    saving,
     error,
     bootstrapping,
     configReady,
