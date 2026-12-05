@@ -1,9 +1,0 @@
-output/
-target/
-.cargo/
-.zed/
-
-# Website (VitePress)
-website/node_modules/
-website/docs/.vitepress/dist/
-website/docs/.vitepress/cache/
