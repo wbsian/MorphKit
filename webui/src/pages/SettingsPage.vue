@@ -73,7 +73,7 @@
       <div class="setting-item setting-item-horizontal">
         <div class="setting-info">
           <div class="setting-icon">
-            <Bug :size="24" />
+            <Bug :size="20" />
           </div>
           <div class="setting-text">
             <h3 class="setting-name">{{ t('settings.module.debug.label') }}</h3>
@@ -81,6 +81,21 @@
           </div>
         </div>
         <el-switch v-model="debugMode" class="setting-control-switch" @change="onDebugChange" />
+      </div>
+
+      <div class="setting-item setting-item-horizontal">
+        <div class="setting-info">
+          <div class="setting-icon">
+            <Trash2 :size="20" />
+          </div>
+          <div class="setting-text">
+            <h3 class="setting-name">重置全部配置</h3>
+            <p class="setting-desc">清空当前所有预置或已保存的模板与应用伪装规则</p>
+          </div>
+        </div>
+        <el-button type="danger" plain size="small" :loading="resetting" @click="confirmResetConfig">
+          清空
+        </el-button>
       </div>
     </div>
 
@@ -123,11 +138,12 @@
 
 <script setup lang="ts">
 import { ref, watch, computed, onActivated } from 'vue'
-import { Moon, Globe, Bug, FileUp } from '@lucide/vue'
+import { Moon, Globe, Bug, FileUp, Trash2 } from '@lucide/vue'
 import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
 import { useI18n } from '../utils/i18n'
 import { toast } from 'kernelsu-alt'
+import { useLazyMessageBox } from '../utils/elementPlus'
 import type { Template } from '../types'
 import { parseFirstTemplateFromToml } from '../utils/templateTransfer'
 import { readZipEntries } from '../utils/zipReader'
@@ -143,6 +159,8 @@ const debugMode = ref(configStore.config.debug || false)
 
 const convertDialogVisible = ref(false)
 const converting = ref(false)
+const resetting = ref(false)
+const getMessageBox = useLazyMessageBox()
 const convertedTemplate = ref<Template | null>(null)
 const convertedTemplateName = ref('')
 const convertedContent = ref('')
@@ -167,6 +185,36 @@ const languageOptions = computed(() => [
   { value: 'en', label: t('settings.display.language.en') },
   { value: 'tr', label: t('settings.display.language.tr') },
 ])
+
+async function confirmResetConfig() {
+  if (resetting.value) return
+  try {
+    const messageBox = await getMessageBox()
+    await messageBox.confirm(
+      '确定清空所有已保存的模板与应用伪装配置吗？此操作无法撤销。',
+      '重置全部配置',
+      {
+        confirmButtonText: '确定清空',
+        cancelButtonText: t('common.cancel'),
+        type: 'warning',
+      }
+    )
+  } catch {
+    return
+  }
+
+  resetting.value = true
+  try {
+    configStore.config.templates = {}
+    configStore.config.apps = []
+    await configStore.saveConfig()
+    toast('已清空全部配置')
+  } catch {
+    toast(t('settings.messages.save_failed'))
+  } finally {
+    resetting.value = false
+  }
+}
 
 async function onDebugChange(value: boolean) {
   configStore.config.debug = value

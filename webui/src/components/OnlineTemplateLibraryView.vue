@@ -367,7 +367,7 @@ onMounted(() => {
   padding: 0.82rem 1rem;
   background: var(--primary);
   color: var(--primary-contrast);
-  box-shadow: 0 16px 30px rgba(8, 145, 178, 0.22);
+  box-shadow: none;
 }
 
 .toolbar-btn:disabled {

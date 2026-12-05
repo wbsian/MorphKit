@@ -3,4 +3,4 @@ name=MorphKit
 version=v1.7.0
 versionCode=20261205
 author=sian (based on Seyud)
-description=基于 Zygisk 的进程级设备信息与系统属性伪装模块
+description=基于 Zygisk 的进程级设备身份与系统属性伪装工具（COW 零驻留 · 原生 WebUI）

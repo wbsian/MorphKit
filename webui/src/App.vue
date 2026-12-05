@@ -75,9 +75,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineComponent, h, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useSettingsStore } from './stores/settings'
 import { applyThemeToDocument } from './utils/theme'
+import { NAVIGATE_TO_PAGE_KEY } from './constants/module'
 import { usePageNavigation, PAGE_INDEX_BY_ID } from './composables/usePageNavigation'
 import { usePageSwipe } from './composables/usePageSwipe'
 import { useNavSlider } from './composables/useNavSlider'

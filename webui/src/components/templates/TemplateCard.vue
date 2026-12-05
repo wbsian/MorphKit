@@ -199,7 +199,7 @@ const { t } = useI18n()
 
 .icon-btn:active {
   background: var(--primary);
-  color: white;
+  color: var(--primary-contrast);
   transform: scale(0.95);
 }
 

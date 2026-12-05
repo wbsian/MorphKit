@@ -541,7 +541,7 @@ watch(templateEntries, () => {
 .transfer-tab.active {
   background: var(--primary);
   border-color: var(--primary);
-  color: white;
+  color: var(--primary-contrast);
 }
 
 .transfer-panel {
@@ -631,7 +631,7 @@ watch(templateEntries, () => {
 .primary-action {
   background: var(--primary);
   border-color: var(--primary);
-  color: white;
+  color: var(--primary-contrast);
 }
 
 .primary-action:disabled {

@@ -137,27 +137,30 @@ const toggleSystemApps = () => emit('update:showSystemApps', !props.showSystemAp
 
 .search-input {
   width: 100%;
-  max-width: 400px;
+  max-width: 100%;
 }
 
 .filter-tabs {
-  display: flex;
-  gap: 0.5rem;
-  padding-bottom: 0.5rem;
-  /* 宽屏下两个 tab 各自 flex:1 会被拉到近 500px 宽，这里限宽保持分段控件的观感 */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-bottom: 0.625rem;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
   max-width: 32rem;
 }
 
 .filter-tab {
-  flex: 1;
-  padding: 0.5rem 1rem;
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
   color: var(--text-secondary);
   font-size: 0.875rem;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
   white-space: nowrap;
   text-align: center;
   -webkit-tap-highlight-color: transparent;
@@ -172,7 +175,7 @@ const toggleSystemApps = () => emit('update:showSystemApps', !props.showSystemAp
 
 .filter-tab.active {
   background: var(--primary);
-  color: white;
+  color: var(--primary-contrast);
   border-color: var(--primary);
 }
 </style>

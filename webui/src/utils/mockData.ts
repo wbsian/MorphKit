@@ -3,29 +3,16 @@
 // Device Faker: https://github.com/Seyud/device_faker
 
 // 开发环境的模拟数据
-export const mockConfig = `
-# 机型伪装配置文件
+export const mockConfig = `# MorphKit Mock Config
+debug = false
 
-[templates.redmagic_9_pro]
-packages = [
-    "com.mobilelegends.mi",
-    "com.supercell.brawlstars",
-]
-manufacturer = "ZTE"
-brand = "nubia"
-model = "NX769J"
-device = "REDMAGIC 9 Pro"
-product = "NX769J"
-name = "NX769J"
-fingerprint = "nubia/NX769J/NX769J:14/UKQ1.230917.001/20240813.173312:user/release-keys"
-
-[[apps]]
-package = "com.omarea.vtools"
-manufacturer = "Xiaomi"
-model = "2509FPN0BC"
-brand = "Xiaomi"
-device = "Xiaomi 15 Pro"
-fingerprint = "Xiaomi/2509FPN0BC/Xiaomi15Pro:14/UP1A.231005.007/V816.0.3.0.VNBCNXM:user/release-keys"
+[templates.pixel_9_pro]
+manufacturer = "Google"
+brand = "google"
+model = "Pixel 9 Pro"
+device = "caiman"
+product = "caiman"
+packages = []
 `
 
 export const mockModuleProp = `

@@ -3,9 +3,16 @@
 // Modified by sian (2026) for MorphKit
 // Upstream Device Faker: https://github.com/Seyud/device_faker
 
+import type { InjectionKey } from 'vue'
+import type { PageId } from '../stores/navigation'
+
 export const MODULE_ID = 'morph_kit'
 export const MODULE_NAME = 'MorphKit'
+export const MODULE_AUTHOR = 'sian'
 export const MODULE_DEFAULT_AUTHOR = 'sian (based on Seyud)'
+export const MODULE_AUTHOR_URL = 'https://github.com/wbsian'
+export const MODULE_REPO_URL = 'https://github.com/wbsian/MorphKit'
+export const MODULE_UPSTREAM_URL = 'https://github.com/Seyud/device_faker'
 
 export const MODULE_DATA_DIR = `/data/adb/${MODULE_ID}`
 export const MODULE_CONFIG_DIR = `${MODULE_DATA_DIR}/config`
@@ -22,3 +29,6 @@ export const STORAGE_KEYS = {
   onlineTemplatesSnapshot: `${MODULE_ID}_online_templates_snapshot_v2`,
   onlineTemplatesDetailPrefix: `${MODULE_ID}_online_templates_details_v2`,
 } as const
+
+export const NAVIGATE_TO_PAGE_KEY: InjectionKey<(pageId: PageId) => void> =
+  Symbol('morphkit-navigate-to-page')

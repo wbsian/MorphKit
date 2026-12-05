@@ -88,10 +88,10 @@ watch(searchQuery, (value) => {
 }
 
 .header-actions {
-  display: flex;
-  gap: 0.375rem;
-  flex-shrink: 0;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  gap: 0.5rem;
 }
 
 .header-actions.vertical-layout {
@@ -118,7 +118,7 @@ watch(searchQuery, (value) => {
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   flex: 1;
-  max-width: 400px;
+  max-width: 100%;
   min-width: 200px;
 }
 
@@ -169,7 +169,7 @@ watch(searchQuery, (value) => {
   padding: 0.625rem 0.75rem;
   min-width: 0;
   background: var(--primary);
-  color: white;
+  color: var(--primary-contrast);
   border: none;
   border-radius: 0.5rem;
   font-size: 0.8125rem;

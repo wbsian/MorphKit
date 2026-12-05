@@ -17,6 +17,7 @@
   --gradient-end: #1c1f24;
   --background: #f4f5f7;
   --card-bg: #ffffff;
+  --card: #ffffff;
   --surface-subtle: #eceef1;
   --hover: #eceef1;
   --text: #141619;
@@ -68,6 +69,7 @@
   --gradient-end: #e6e8ec;
   --background: #0b0b0d;
   --card-bg: #16171a;
+  --card: #16171a;
   --surface-subtle: #202226;
   --hover: #202226;
   --text: #f1f3f5;

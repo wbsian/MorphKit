@@ -1,135 +1,145 @@
 <!--
   SPDX-License-Identifier: GPL-3.0-or-later
   Copyright (c) 2025-2026 Seyud
+  Modified by sian (2026) for MorphKit
   Device Faker: https://github.com/Seyud/device_faker
 -->
 
 <template>
   <div class="status-page">
-    <div class="status-card glass-effect">
-      <h2 class="card-title">{{ t('status.items.module_status') }}</h2>
-
-      <div class="status-grid">
-        <div class="status-item">
-          <div class="status-icon gradient-icon-1">
-            <Shield :size="32" />
+    <!-- 模块概览与介绍卡片 -->
+    <section class="hero-card">
+      <div class="hero-top">
+        <div class="hero-identity">
+          <div class="hero-badge">
+            <Shield :size="20" />
           </div>
-          <div class="status-info">
-            <span class="status-label">{{ t('status.items.module_version') }}</span>
-            <span class="status-transition-slot">
-              <Transition name="status-swap">
-                <span
-                  v-if="moduleMetaReady"
-                  key="module-version"
-                  class="status-value status-value--resolved"
-                >
-                  {{ moduleVersionDisplay }}
-                </span>
-                <span
-                  v-else
-                  key="module-version-skeleton"
-                  class="status-value-skeleton status-value-skeleton--wide"
-                ></span>
-              </Transition>
-            </span>
-            <span class="status-transition-slot status-transition-slot--build">
-              <Transition name="status-swap">
-                <span v-if="moduleVersionBuild" key="module-build" class="status-build">{{
-                  moduleVersionBuild
-                }}</span>
-                <span
-                  v-else-if="!moduleMetaReady"
-                  key="module-build-skeleton"
-                  class="status-build-skeleton"
-                ></span>
-                <span v-else key="module-build-empty" class="status-build-placeholder"></span>
-              </Transition>
-            </span>
-          </div>
-        </div>
-
-        <div class="status-item">
-          <div class="status-icon gradient-icon-2">
-            <Smartphone :size="32" />
-          </div>
-          <div class="status-info">
-            <span class="status-label">{{ t('status.items.impersonated_apps_count') }}</span>
-            <span class="status-transition-slot">
-              <Transition name="status-swap">
-                <span
-                  v-if="configReady"
-                  key="device-faker-count"
-                  class="status-value status-value--resolved"
-                >
-                  {{ deviceFakerCountDisplay }}
-                </span>
-                <span
-                  v-else
-                  key="device-faker-count-skeleton"
-                  class="status-value-skeleton status-value-skeleton--short"
-                ></span>
-              </Transition>
-            </span>
-          </div>
-        </div>
-
-        <div class="status-item">
-          <div class="status-icon gradient-icon-3">
-            <FileText :size="32" />
-          </div>
-          <div class="status-info">
-            <span class="status-label">{{ t('status.items.templates_count') }}</span>
-            <span class="status-transition-slot">
-              <Transition name="status-swap">
-                <span
-                  v-if="configReady"
-                  key="template-count"
-                  class="status-value status-value--resolved"
-                >
-                  {{ templateCountDisplay }}
-                </span>
-                <span
-                  v-else
-                  key="template-count-skeleton"
-                  class="status-value-skeleton status-value-skeleton--short"
-                ></span>
-              </Transition>
-            </span>
-          </div>
-        </div>
-
-        <div class="status-item clickable" @click="followDialogVisible = true">
-          <div class="status-icon gradient-icon-5">
-            <HeartHandshake :size="32" />
-          </div>
-          <div class="status-info">
-            <span class="status-label">{{ t('status.follow.title') }}</span>
-            <span class="status-value">{{ t('status.follow.action') }}</span>
-            <span class="status-build">{{ t('status.follow.channels') }}</span>
-          </div>
-        </div>
-
-        <div class="status-item clickable" @click="translatorsDialogVisible = true">
-          <div class="status-icon gradient-icon-5">
-            <Languages :size="32" />
-          </div>
-          <div class="status-info">
-            <span class="status-label">{{ t('status.translators.title') }}</span>
-            <span class="status-value">{{ t('status.translators.action') }}</span>
+          <div class="hero-titles">
+            <div class="hero-title-row">
+              <h2 class="hero-name">{{ MODULE_NAME }}</h2>
+              <span class="version-chip">
+                <template v-if="moduleMetaReady">{{ moduleVersionDisplay }}</template>
+                <template v-else>--</template>
+              </span>
+            </div>
+            <p class="hero-subtitle">by {{ MODULE_AUTHOR }} · Zygisk COW Engine</p>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- 弹窗按需异步加载:避免 el-dialog/el-button 及其样式进入首屏关键路径 -->
+      <p class="hero-desc">
+        进程级设备身份与系统属性伪装工具。通过内存写时复制（COW）与按需 Companion 调度实现应用隔离伪装，模块注入完成即卸载，配置保存后重启目标应用即可生效。
+      </p>
+
+      <div class="capability-tags">
+        <span class="cap-tag">Build JNI</span>
+        <span class="cap-tag">COW 属性</span>
+        <span class="cap-tag">Resetprop</span>
+        <span class="cap-tag">动态 DPI</span>
+        <span class="cap-tag">零驻留</span>
+      </div>
+    </section>
+
+    <!-- 可点击核心数据磁贴：一步直达应用/模板管理 -->
+    <section class="kpi-grid">
+      <button type="button" class="kpi-card" @click="goTo('apps')">
+        <div class="kpi-header">
+          <span class="kpi-icon"><Smartphone :size="18" /></span>
+          <ChevronRight :size="16" class="kpi-arrow" />
+        </div>
+        <div class="kpi-value">
+          <template v-if="configReady">{{ deviceFakerCountDisplay }}</template>
+          <span v-else class="kpi-skeleton"></span>
+        </div>
+        <div class="kpi-label">{{ t('status.items.impersonated_apps_count') }}</div>
+      </button>
+
+      <button type="button" class="kpi-card" @click="goTo('templates')">
+        <div class="kpi-header">
+          <span class="kpi-icon"><FileText :size="18" /></span>
+          <ChevronRight :size="16" class="kpi-arrow" />
+        </div>
+        <div class="kpi-value">
+          <template v-if="configReady">{{ templateCountDisplay }}</template>
+          <span v-else class="kpi-skeleton"></span>
+        </div>
+        <div class="kpi-label">{{ t('status.items.templates_count') }}</div>
+      </button>
+    </section>
+
+    <!-- 原生设置风格信息与快捷入口列表 -->
+    <section class="info-group">
+      <div class="info-row">
+        <div class="info-row-left">
+          <FolderCog :size="18" class="info-icon" />
+          <div class="info-text">
+            <span class="info-title">配置文件路径</span>
+            <span class="info-sub mono">{{ MODULE_CONFIG_PATH }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="moduleVersionBuild" class="info-row">
+        <div class="info-row-left">
+          <Cpu :size="18" class="info-icon" />
+          <div class="info-text">
+            <span class="info-title">构建标识</span>
+            <span class="info-sub mono">{{ moduleVersionBuild }}</span>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="info-row info-row--clickable" @click="followDialogVisible = true">
+        <div class="info-row-left">
+          <Info :size="18" class="info-icon" />
+          <div class="info-text">
+            <span class="info-title">关于 {{ MODULE_NAME }}</span>
+            <span class="info-sub">作者 {{ MODULE_AUTHOR }} · 开源仓库与许可说明</span>
+          </div>
+        </div>
+        <ChevronRight :size="16" class="row-arrow" />
+      </button>
+
+      <button
+        type="button"
+        class="info-row info-row--clickable"
+        @click="translatorsDialogVisible = true"
+      >
+        <div class="info-row-left">
+          <Languages :size="18" class="info-icon" />
+          <div class="info-text">
+            <span class="info-title">{{ t('status.translators.title') }}</span>
+            <span class="info-sub">{{ t('status.translators.action') }}</span>
+          </div>
+        </div>
+        <ChevronRight :size="16" class="row-arrow" />
+      </button>
+    </section>
+
     <FollowDialog v-if="followDialogVisible" v-model="followDialogVisible" />
     <TranslatorsDialog v-if="translatorsDialogVisible" v-model="translatorsDialogVisible" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onActivated, ref } from 'vue'
-import { Shield, Smartphone, FileText, Languages, HeartHandshake } from '@lucide/vue'
+import { computed, defineAsyncComponent, inject, onActivated, ref } from 'vue'
+import {
+  ChevronRight,
+  Cpu,
+  FileText,
+  FolderCog,
+  Info,
+  Languages,
+  Shield,
+  Smartphone,
+} from '@lucide/vue'
+import {
+  MODULE_AUTHOR,
+  MODULE_CONFIG_PATH,
+  MODULE_NAME,
+  NAVIGATE_TO_PAGE_KEY,
+} from '../constants/module'
+import type { PageId } from '../stores/navigation'
 import { useConfigStore } from '../stores/config'
 import { useI18n } from '../utils/i18n'
 
@@ -140,39 +150,46 @@ const TranslatorsDialog = defineAsyncComponent(
 
 const configStore = useConfigStore()
 const { t } = useI18n()
+const navigateToPage = inject(NAVIGATE_TO_PAGE_KEY, undefined)
+
 const followDialogVisible = ref(false)
 const translatorsDialogVisible = ref(false)
 
-// 直接使用 store 中的 computed 属性，避免重复计算
 const moduleVersion = computed(() => configStore.moduleVersion)
 const configReady = computed(() => configStore.configReady)
 const moduleMetaReady = computed(() => configStore.moduleMetaReady)
-const moduleVersionDisplay = computed(() =>
-  moduleMetaReady.value && moduleVersionMain.value ? moduleVersionMain.value : '--'
-)
+
 const moduleVersionMain = computed(() => {
   const v = moduleVersion.value
   const idx = v.indexOf('(')
   return idx > 0 ? v.substring(0, idx).trim() : v
 })
-const moduleVersionBuild = computed(() => {
-  if (!moduleMetaReady.value) {
-    return ''
-  }
 
+const moduleVersionDisplay = computed(() =>
+  moduleMetaReady.value && moduleVersionMain.value ? moduleVersionMain.value : '--'
+)
+
+const moduleVersionBuild = computed(() => {
+  if (!moduleMetaReady.value) return ''
   const v = moduleVersion.value
   const match = v.match(/\((.+)\)/)
   return match ? match[1] : ''
 })
+
 const deviceFakerCountDisplay = computed(() =>
   configReady.value ? String(configStore.deviceFakerCount) : '--'
 )
+
 const templateCountDisplay = computed(() =>
   configReady.value ? String(configStore.templateCount) : '--'
 )
-// KeepAlive 激活时的钩子
+
+function goTo(pageId: PageId) {
+  navigateToPage?.(pageId)
+}
+
 onActivated(() => {
-  // 页面激活
+  // KeepAlive hook
 })
 </script>
 
@@ -180,230 +197,248 @@ onActivated(() => {
 .status-page {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  /* 确保宽度稳定，不受滚动条影响 */
-  overflow: hidden;
+  gap: 0.875rem;
+  padding-top: 0.25rem;
+  padding-bottom: 1rem;
 }
 
-.status-card {
-  padding: 1.5rem;
+.hero-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
   border-radius: 1rem;
-  box-shadow: 0 4px 12px var(--shadow);
-  position: relative;
-  overflow: hidden;
-}
-
-.card-title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  margin-bottom: 1.5rem;
-  color: var(--text);
-  position: relative;
-}
-
-/*
- * 状态条目固定 5 个。用 flex-wrap + flex-grow 而不是 grid auto-fit：
- * 整行按断点等分，末行条目少时就按剩余条目把这一行等分铺满（左对齐），
- * 于是横屏是 3 + 2×50%，竖屏是 2+2+1，右下角不会再留一块空地。
- */
-.status-grid {
+  padding: 1.125rem;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 1rem;
+  flex-direction: column;
+  gap: 0.875rem;
 }
 
-/* 手机竖屏：单列 */
-.status-grid > .status-item {
-  flex: 0 0 100%;
+.hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.hero-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   min-width: 0;
 }
 
-/* 平板竖屏（≈700dp+）：两列等分；末行只剩一条时独占整行 */
-@media (min-width: 700px) {
-  .status-grid > .status-item {
-    flex: 1 1 calc((100% - 1rem) / 2);
-  }
-}
-
-/* 平板横屏 / 桌面窗口（≥900px，内容列 960dp）：三列等分；末行两条时各占一半 */
-@media (min-width: 900px) {
-  .status-grid > .status-item {
-    flex: 1 1 calc((100% - 2rem) / 3);
-  }
-}
-
-.status-item {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem;
-  background: var(--background);
-  border-radius: 0.75rem;
-  transition: all 0.15s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.status-item.clickable {
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.status-item.disabled {
-  opacity: 0.65;
-}
-
-.status-item.clickable:active {
-  background: var(--surface-subtle);
-  transform: scale(0.98);
-  opacity: 0.9;
-}
-
-.status-icon {
+.hero-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--primary-contrast);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  position: relative;
   flex-shrink: 0;
 }
 
-.gradient-icon-1 {
-  background: var(--surface-subtle);
-  color: var(--text);
-  border: 1px solid var(--border);
-  box-shadow: none;
-}
-
-.gradient-icon-2 {
-  background: var(--surface-subtle);
-  color: var(--text);
-  border: 1px solid var(--border);
-  box-shadow: none;
-}
-
-.gradient-icon-3 {
-  background: var(--surface-subtle);
-  color: var(--text);
-  border: 1px solid var(--border);
-  box-shadow: none;
-}
-
-.gradient-icon-5 {
-  background: var(--surface-subtle);
-  color: var(--text);
-  border: 1px solid var(--border);
-  box-shadow: none;
-}
-
-.status-info {
+.hero-titles {
   display: flex;
   flex-direction: column;
+  gap: 0.2rem;
   min-width: 0;
 }
 
-.status-label {
-  font-size: 0.875rem;
+.hero-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.hero-name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.version-chip {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.hero-subtitle {
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
-.status-value {
-  font-size: 1.25rem;
-  font-weight: 600;
+.hero-desc {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.capability-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.cap-tag {
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  padding: 1rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.kpi-card:active {
+  background: var(--surface-subtle);
+  transform: scale(0.985);
+}
+
+.kpi-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+
+.kpi-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--surface-subtle);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kpi-arrow {
+  color: var(--text-secondary);
+}
+
+.kpi-value {
+  font-size: 1.625rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-skeleton {
+  display: inline-block;
+  width: 2.25rem;
+  height: 1.4rem;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+}
+
+.kpi-label {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.info-group {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+.info-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9375rem 1rem;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.info-row:last-child {
+  border-bottom: none;
+}
+
+.info-row--clickable {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.info-row--clickable:active {
+  background: var(--surface-subtle);
+}
+
+.info-row-left {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.info-icon {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.info-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.info-title {
+  font-size: 0.9375rem;
+  font-weight: 500;
   color: var(--text);
 }
 
-.status-value--resolved {
-  display: inline-flex;
-  align-items: center;
-}
-
-.status-build {
-  font-size: 0.75rem;
+.info-sub {
+  font-size: 0.78125rem;
   color: var(--text-secondary);
-  opacity: 0.7;
-  font-family: monospace;
+  overflow-wrap: anywhere;
 }
 
-.status-build-placeholder {
-  display: inline-flex;
-  height: 0.75rem;
+.mono {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
 }
 
-.status-transition-slot {
-  display: inline-grid;
-  align-items: center;
-  justify-items: start;
-  min-height: 1.75rem;
-}
-
-.status-transition-slot > * {
-  grid-area: 1 / 1;
-}
-
-.status-transition-slot--build {
-  min-height: 0.75rem;
-  margin-top: 0.25rem;
-}
-
-.status-value-skeleton,
-.status-build-skeleton {
-  display: inline-flex;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--border) 25%, var(--card-bg) 50%, var(--border) 75%);
-  background-size: 200% 100%;
-  animation: status-skeleton-shimmer 1.3s linear infinite;
-  opacity: 0.8;
-}
-
-.status-value-skeleton {
-  height: 1.35rem;
-  margin-top: 0.15rem;
-}
-
-.status-value-skeleton--short {
-  width: 2.75rem;
-}
-
-.status-value-skeleton--medium {
-  width: 5.5rem;
-}
-
-.status-value-skeleton--wide {
-  width: 7.5rem;
-}
-
-.status-build-skeleton {
-  width: 4.25rem;
-  height: 0.75rem;
-  margin-top: 0.25rem;
-}
-
-@keyframes status-skeleton-shimmer {
-  from {
-    background-position: -200% 0;
-  }
-
-  to {
-    background-position: 200% 0;
-  }
-}
-
-.status-swap-enter-active,
-.status-swap-leave-active {
-  transition:
-    opacity 0.22s ease,
-    transform 0.22s ease;
-}
-
-.status-swap-enter-from,
-.status-swap-leave-to {
-  opacity: 0;
-  transform: translateY(6px);
+.row-arrow {
+  color: var(--text-secondary);
+  flex-shrink: 0;
 }
 </style>

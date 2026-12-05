@@ -739,7 +739,7 @@ defineExpose({
 .action-btn--primary {
   background: var(--primary);
   color: var(--primary-contrast);
-  box-shadow: 0 16px 28px rgba(15, 118, 110, 0.22);
+  box-shadow: none;
 }
 
 .action-btn--primary:disabled {
