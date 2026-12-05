@@ -597,3 +597,27 @@ div.el-message-box__wrapper > div.el-message-box {
     grid-column: 1 / -1;
   }
 }
+
+/* 全局触控按压反馈（修复部分按钮点击无视觉反应） */
+button:not(:disabled),
+.filter-chip,
+.brand-chip,
+.bar-btn,
+.bar-icon-btn,
+.row-btn,
+.row-icon-btn,
+.dialog-btn {
+  transition: transform 0.1s ease, filter 0.1s ease, background-color 0.14s ease, opacity 0.14s ease;
+}
+
+button:not(:disabled):active,
+.filter-chip:active,
+.brand-chip:active,
+.bar-btn:active,
+.bar-icon-btn:active,
+.row-btn:active,
+.row-icon-btn:active,
+.dialog-btn:active {
+  transform: scale(0.96);
+  filter: brightness(0.92);
+}
