@@ -95,7 +95,7 @@ const visible = computed({
 })
 
 function quoteShellArg(value: string) {
-  return `'${value.replace(/'/g, "'\''")}'`
+  return `'${value.replace(/'/g, "'\\''")}'`
 }
 
 async function openExternalUrl(url: string) {

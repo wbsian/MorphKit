@@ -304,8 +304,7 @@ const previewFields = computed(() => {
       'Custom Props',
       Object.entries(tpl.custom_props)
         .map(([k, v]) => `${k}=${v}`)
-        .join('
-')
+        .join('\n')
     )
   }
   push('作者', detail.meta?.author)
