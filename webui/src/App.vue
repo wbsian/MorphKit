@@ -121,6 +121,7 @@ const nav = usePageNavigation({
   animateToPage: (pageId) => swipe.settleTo(PAGE_INDEX_BY_ID[pageId]),
 })
 history.bindSetActivePage(nav.setActivePage)
+provide(NAVIGATE_TO_PAGE_KEY, nav.handlePageChange)
 
 const swipe = usePageSwipe({
   activePage: nav.activePage,
