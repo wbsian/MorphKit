@@ -5,7 +5,14 @@
 -->
 
 <template>
-  <div :class="['app-container', { dark: isDark }]">
+  <div
+    :class="[
+      'app-container',
+      { dark: isDark, 'app-container--search-keyboard': searchKeyboardHeight !== null },
+    ]"
+    :style="searchKeyboardHeight === null ? undefined : { height: `${searchKeyboardHeight}px` }"
+    @focusin="syncSearchKeyboardViewport"
+  >
     <main class="main-content">
       <div
         ref="pageStageRef"
@@ -52,6 +59,7 @@
     </main>
 
     <nav
+      v-show="searchKeyboardHeight === null"
       ref="bottomNavRef"
       :class="['bottom-nav glass-effect', { 'bottom-nav--dragging': navSlider.isDragging.value }]"
       @pointercancel="navSlider.handlePointerCancel"
@@ -109,6 +117,7 @@ let mediaQueryListener: ((event: { matches: boolean }) => void) | null = null
 
 const pageStageRef = ref<HTMLElement | null>(null)
 const bottomNavRef = ref<HTMLElement | null>(null)
+const searchKeyboardHeight = ref<number | null>(null)
 const settingsStore = useSettingsStore()
 const { locale } = useI18n()
 const systemPrefersDark = ref(window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -126,6 +135,37 @@ const nav = usePageNavigation({
 })
 history.bindSetActivePage(nav.setActivePage)
 provide(NAVIGATE_TO_PAGE_KEY, nav.handlePageChange)
+
+const visualViewport = window.visualViewport
+const touchInput = window.matchMedia('(any-pointer: coarse)')
+const KEYBOARD_HEIGHT_THRESHOLD = 100
+let viewportWidth = window.innerWidth
+let fullViewportHeight = window.innerHeight
+
+function syncSearchKeyboardViewport() {
+  const searchFocused =
+    touchInput.matches &&
+    nav.activePage.value === 'apps' &&
+    document.activeElement?.matches('input[data-app-search]')
+  const keyboardStillVisible =
+    nav.activePage.value === 'apps' && searchKeyboardHeight.value !== null
+  if (viewportWidth !== window.innerWidth || (!searchFocused && !keyboardStillVisible)) {
+    viewportWidth = window.innerWidth
+    fullViewportHeight = window.innerHeight
+  }
+
+  fullViewportHeight = Math.max(fullViewportHeight, window.innerHeight)
+  const visibleHeight = visualViewport?.height ?? window.innerHeight
+  // Android hosts may shrink either the visual viewport or the entire WebView.
+  const availableHeight = Math.min(window.innerHeight, visibleHeight * (visualViewport?.scale ?? 1))
+  const keyboardOpen = fullViewportHeight - availableHeight >= KEYBOARD_HEIGHT_THRESHOLD
+  searchKeyboardHeight.value =
+    (searchFocused || keyboardStillVisible) && keyboardOpen
+      ? Math.floor(Math.min(window.innerHeight, visibleHeight))
+      : null
+}
+
+watch(nav.activePage, syncSearchKeyboardViewport, { flush: 'post' })
 
 const swipe = usePageSwipe({
   activePage: nav.activePage,
@@ -198,6 +238,8 @@ onMounted(() => {
   syncWidth()
 
   window.addEventListener('resize', syncWidth, { passive: true })
+  window.addEventListener('resize', syncSearchKeyboardViewport, { passive: true })
+  visualViewport?.addEventListener('resize', syncSearchKeyboardViewport, { passive: true })
 
   if (typeof window.ResizeObserver === 'function' && pageStageRef.value) {
     pageStageResizeObserver = new window.ResizeObserver(syncWidth)
@@ -219,6 +261,8 @@ onUnmounted(() => {
   nav.cleanup()
 
   window.removeEventListener('resize', syncWidth)
+  window.removeEventListener('resize', syncSearchKeyboardViewport)
+  visualViewport?.removeEventListener('resize', syncSearchKeyboardViewport)
   pageStageResizeObserver?.disconnect()
   pageStageResizeObserver = null
 
@@ -238,6 +282,14 @@ onUnmounted(() => {
   padding: 0 var(--safe-area-inset-right, env(safe-area-inset-right, 0px))
     var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
     var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+}
+
+.app-container--search-keyboard {
+  padding-bottom: 0;
+}
+
+.app-container--search-keyboard .page-scroll {
+  padding-bottom: 1rem;
 }
 
 .app-header {

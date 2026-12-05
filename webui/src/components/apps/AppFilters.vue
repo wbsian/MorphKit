@@ -17,6 +17,7 @@
       :placeholder="t('apps.search_placeholder')"
       clearable
       class="search-input"
+      data-app-search
     >
       <template #prefix>
         <el-icon><Search /></el-icon>

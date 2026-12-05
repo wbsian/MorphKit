@@ -22,18 +22,6 @@
     <div class="config-tabs">
       <div
         class="config-tab"
-        :class="{ active: activeTab === 'custom', configured: hasCustomConfig }"
-        @click="activeTab = 'custom'"
-      >
-        <el-checkbox
-          :model-value="hasCustomConfig"
-          @click.stop
-          @change="(val: boolean) => handleConfigToggle('custom', val)"
-        />
-        <span class="tab-label">{{ t('apps.dialog.mode_custom') }}</span>
-      </div>
-      <div
-        class="config-tab"
         :class="{
           active: activeTab === 'template',
           configured: hasTemplateConfig && !hasCustomConfig,
@@ -46,6 +34,18 @@
           @change="(val: boolean) => handleConfigToggle('template', val)"
         />
         <span class="tab-label">{{ t('apps.dialog.mode_template') }}</span>
+      </div>
+      <div
+        class="config-tab"
+        :class="{ active: activeTab === 'custom', configured: hasCustomConfig }"
+        @click="activeTab = 'custom'"
+      >
+        <el-checkbox
+          :model-value="hasCustomConfig"
+          @click.stop
+          @change="(val: boolean) => handleConfigToggle('custom', val)"
+        />
+        <span class="tab-label">{{ t('apps.dialog.mode_custom') }}</span>
       </div>
     </div>
 

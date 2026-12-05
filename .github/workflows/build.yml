@@ -28,7 +28,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Update module.prop version info
         run: |
@@ -53,7 +53,7 @@ jobs:
           targets: aarch64-linux-android
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 'lts/*'
           cache: 'npm'
@@ -76,7 +76,7 @@ jobs:
           cargo run --package xtask -- build -r
 
       - name: Upload release zip artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: MorphKit-release
           path: output/morph_kit-(release).zip
