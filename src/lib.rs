@@ -110,9 +110,7 @@ impl ZygiskModule for MyModule {
         mut env: EnvUnowned,
         args: &mut <V4 as ZygiskRaw>::AppSpecializeArgs,
     ) {
-        if let Err(err) = self.handle_app_specialize(&mut api, &mut env, args) {
-            error!("pre_app_specialize failed: {err:?}");
-        }
+        self.handle_app_specialize(&mut api, &mut env, args);
     }
 
     fn post_app_specialize(
@@ -140,18 +138,17 @@ impl MyModule {
         api: &mut ZygiskApi<V4>,
         env: &mut EnvUnowned,
         args: &mut <V4 as ZygiskRaw>::AppSpecializeArgs,
-    ) -> anyhow::Result<()> {
-        let result = self.do_handle_app_specialize(api, env, args);
+    ) {
+        if let Err(err) = self.do_handle_app_specialize(api, env, args) {
+            // 在 flush 之前记录错误，确保顶层失败日志不会在 DlClose 后丢失
+            error!("pre_app_specialize failed: {err:?}");
+        }
 
         // 在 pre_app_specialize 退出前统一 flush，确保 on_load + specialize 期间
         // 产生的所有日志都能发给 companion 落盘。
         if let Err(e) = flush_log_buffer_to_companion(api) {
-            // 这里不能用 error!，否则会产生新的日志又无法 flush。
-            // 静默失败，日志将丢失。
             let _ = e;
         }
-
-        result
     }
 
     fn do_handle_app_specialize(
@@ -183,30 +180,7 @@ impl MyModule {
         configure_log_level(config.debug);
 
         if config.debug {
-            info!(
-                "Config loaded with {} apps and {} templates",
-                config.apps.len(),
-                config.templates.len()
-            );
-        }
-
-        // 同一包名被多个模板声明时，只有书写顺序最先的那个生效，其余被静默丢弃。
-        // 这是最常见的「配了 A 机型却生效了 B 机型」成因，必须留痕。
-        // 注意：非 debug 下日志级别为 Off，此告警只在 debug = true 时落盘；
-        // 用户侧的主要提示在 WebUI（保存/列表处）。
-        if config.debug {
-            for key in [package_with_user.as_str(), package_name.as_str()] {
-                let claimants = config.conflicting_templates_for_package(key);
-                if claimants.len() > 1 {
-                    warn!(
-                        "Package {key} is claimed by {} templates [{}]; only '{}' takes effect, \
-                         the rest are silently ignored. Assign a package to at most one template.",
-                        claimants.len(),
-                        claimants.join(", "),
-                        claimants[0]
-                    );
-                }
-            }
+            info!("Spec loaded for {package_with_user}");
         }
 
         let merged = config
@@ -252,21 +226,13 @@ impl MyModule {
         }
 
         if merged.companion_resetprop {
-            // 全属性走 companion resetprop（getprop 和进程内读取一致）。
-            //
-            // 同时在进程内做一遍 COW（hybrid）：
-            //   1. 消除 D1 冷启动窗口 —— 全局 properties 要等 `FG == 包名` 事件才 apply，
-            //      在这之前 app 早期读取会看到真值；进程内 patch 发生在
-            //      `pre_app_specialize`，早于任何 app 代码。
-            //   2. 修复「app 域不可读的属性区」（如 HyperOS 的 vendor_default_prop）：
-            //      companion 写得进文件但 app 读不到，只有进程内私有副本可见。
-            //   3. COW 克隆会把被克隆节点的 `context_` 改写成 app 可读 context
-            //      （见 `PropBackend::repoint_area_and_relabel`），否则 bionic 在
-            //      specialize 后的 SELinux 复查会 munmap 掉克隆（真机实测）。
-            // 全局与进程内写的是同一批值，getprop 与进程内读取仍然一致。
-            let _ = cow_props::apply_cow_spoof(&prop_map, &explicit_props);
-
             let delete_props = Config::build_delete_props_list(&merged);
+            // 无 __DELETE__ 删除项时在进程内做一遍 COW（hybrid）以消除冷启动窗口；
+            // 若配置了 __DELETE__，跳过 COW 克隆，避免冻结旧属性区使进程内读不到删除效果。
+            if delete_props.is_empty() {
+                let _ = cow_props::apply_cow_spoof(&prop_map, &explicit_props);
+            }
+
             if !prop_map.is_empty() || !delete_props.is_empty() || merged.dpi.is_some() {
                 if let Err(e) = spoof_system_props_via_companion(
                     api,
@@ -435,7 +401,10 @@ fn configure_log_level(debug_enabled: bool) {
 }
 
 fn flush_log_buffer_to_companion(api: &mut ZygiskApi<V4>) -> anyhow::Result<()> {
+    #[cfg(target_os = "android")]
     let lines = file_logger::drain_lines();
+    #[cfg(not(target_os = "android"))]
+    let lines: Vec<String> = Vec::new();
     if lines.is_empty() {
         return Ok(());
     }

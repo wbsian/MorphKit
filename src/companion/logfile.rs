@@ -25,11 +25,14 @@ pub(super) static BUILD_BANNER_LOGGED: OnceLock<()> = OnceLock::new();
 /// debug=false → Off（完全不写日志）。fork 出来的 CPU spoof 子进程会继承该级别，
 /// 因此调用点必须在 fork 之前。
 pub(super) fn sync_log_level(debug: bool) {
+    #[cfg(target_os = "android")]
     crate::file_logger::set_level(if debug {
         LevelFilter::Debug
     } else {
         LevelFilter::Off
     });
+    #[cfg(not(target_os = "android"))]
+    let _ = LevelFilter::Off;
 
     // 日志刚被打开的这一刻打版本 banner（真机排障第一现场：此前日志里没有任何
     // 版本信息，「用户装的是哪个构建」只能靠日志形态反推）。

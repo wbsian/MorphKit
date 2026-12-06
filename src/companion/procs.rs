@@ -37,13 +37,3 @@ pub(super) fn process_start_time(pid: u32) -> Option<u64> {
     let tail = stat.get(stat.rfind(')')? + 1..)?;
     tail.split_whitespace().nth(19)?.parse::<u64>().ok()
 }
-
-/// 收割已退出的 fork 子进程（CPU spoof 挂载子进程等），避免僵尸积累。
-pub(super) fn reap_zombie_children() {
-    loop {
-        match unsafe { libc::waitpid(-1, std::ptr::null_mut(), libc::WNOHANG) } {
-            0 | -1 => break,
-            _ => {} // 收割到一个僵尸，继续尝试
-        }
-    }
-}

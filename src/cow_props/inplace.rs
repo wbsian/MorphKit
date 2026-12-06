@@ -6,9 +6,11 @@
 
 use std::cell::RefCell;
 
-use log::info;
+use log::{info, warn};
 
-use super::mappings::PropAreaMapping;
+use crate::prop_backend::PropBackend;
+
+use super::mappings::{PropAreaMapping, path_is_hidden};
 
 // ── COW 范围缓存（per-thread，避免重复 remap 同一区域）────────────────────
 
@@ -52,6 +54,13 @@ pub(super) fn ensure_prop_area_private(
         .ok_or_else(|| {
             anyhow::anyhow!("prop_info at {addr:#x} not in any /dev/__properties__ mapping")
         })?;
+
+    if mapping.deleted {
+        anyhow::bail!(
+            "prop area {path} is unlinked (deleted); refusing MAP_FIXED remap",
+            path = mapping.path
+        );
+    }
 
     let size = mapping.end - mapping.start;
 
@@ -109,24 +118,29 @@ pub(super) fn ensure_prop_area_private(
 /// 这里只处理用户显式配置的 `hide_maps` 模式。因此被 `hide_maps` 清掉的区不会再
 /// 参与后续克隆（`collect_prop_area_mappings` 已看不到它），行为与改动前一致。
 pub fn unmap_prop_areas(patterns: &[String]) {
-    if patterns.is_empty() {
+    if !patterns.iter().any(|p| !p.is_empty()) {
         return;
     }
+
+    // 卸载前先缓存 PropBackend，避免 munmap 破坏 context 数组校验，并在 munmap 前清零对应节点的 prop_area_。
+    let backend = PropBackend::resolve_cached().ok();
 
     let Ok(maps) = std::fs::read_to_string("/proc/self/maps") else {
         return;
     };
 
     for line in maps.lines() {
-        if !line.contains("/dev/__properties__/") {
-            continue;
-        }
-        if !patterns.iter().any(|p| line.contains(p.as_str())) {
-            continue;
-        }
-
         let mut ws = line.split_whitespace();
         let Some(range) = ws.next() else { continue };
+        let Some(_perms) = ws.next() else { continue };
+        let Some(_offset) = ws.next() else { continue };
+        let Some(_dev) = ws.next() else { continue };
+        let Some(_inode) = ws.next() else { continue };
+        let Some(path) = ws.next() else { continue };
+
+        if !path.starts_with("/dev/__properties__/") || !path_is_hidden(path, patterns) {
+            continue;
+        }
 
         let Some((start_s, end_s)) = range.split_once('-') else {
             continue;
@@ -137,11 +151,21 @@ pub fn unmap_prop_areas(patterns: &[String]) {
         let Ok(end) = usize::from_str_radix(end_s, 16) else {
             continue;
         };
+        if end <= start {
+            continue;
+        }
+
+        if let Some(b) = backend {
+            b.clear_area(start);
+        } else {
+            warn!("hide_maps: PropBackend unavailable, skipping munmap of {path} to avoid dangling prop_area_");
+            continue;
+        }
 
         let size = end - start;
         let ret = unsafe { libc::munmap(start as *mut libc::c_void, size) };
         if ret == 0 {
-            info!("Unmapped prop area: {range}");
+            info!("Unmapped prop area: {range} ({path})");
         }
     }
 }

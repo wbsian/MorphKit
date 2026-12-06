@@ -293,39 +293,45 @@ onUnmounted(() => {
 }
 
 .app-header {
-  padding-top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 1rem);
-  padding-left: 1rem;
-  padding-right: 1rem;
-  padding-bottom: 1rem;
+  padding-top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 0.875rem);
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+  padding-bottom: 0.75rem;
   border-radius: 0;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.625rem;
   box-shadow: none;
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 20;
   overflow: hidden;
-  background: var(--background);
+  background: var(--md-surface-translucent, var(--background));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
 
 .header-title {
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 1.375rem;
+  font-weight: 700;
   color: var(--text);
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 0.5rem;
-  line-height: 1;
+  line-height: 1.1;
   position: relative;
   z-index: 1;
 }
 
 .version {
   font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--md-on-secondary-container);
+  background: var(--md-secondary-container);
+  border-radius: 999px;
   line-height: 1;
-  padding-bottom: 0.15rem;
+  padding: 0.2rem 0.52rem;
 }
 
 .main-content {
@@ -431,7 +437,7 @@ onUnmounted(() => {
 
 .bottom-nav {
   /* 纵向内边距抽成变量：滑块（.nav-thumb）的上下 inset 要和它对齐 */
-  --nav-pad-y: 0.75rem;
+  --nav-pad-y: 0.625rem;
   display: flex;
   justify-content: space-around;
   align-items: center;
@@ -448,12 +454,14 @@ onUnmounted(() => {
   right: 0;
   z-index: 100;
   pointer-events: auto;
-  background: var(--card-bg);
+  background: var(--md-surface-translucent, var(--card-bg));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--border);
 }
 
 .dark .bottom-nav {
-  background: var(--card-bg);
+  background: var(--md-surface-translucent, var(--card-bg));
   border-top: 1px solid var(--border);
 }
 
@@ -468,7 +476,6 @@ onUnmounted(() => {
   bottom: calc(var(--nav-pad-y) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   left: 0;
   z-index: 0;
-  border-radius: 0.5rem;
   background: var(--md-primary-container);
   border-radius: 999px;
   box-shadow: none;
@@ -555,13 +562,13 @@ onUnmounted(() => {
     bottom: calc(0.75rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
     padding: var(--nav-pad-y);
     gap: 0.25rem;
-    border-radius: 1.25rem;
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    box-shadow: 0 8px 28px var(--shadow);
+    border-radius: 999px;
+    border: 1px solid var(--md-outline-variant);
+    box-shadow: 0 10px 28px var(--shadow);
   }
 
   .dark .bottom-nav {
-    border-color: rgba(51, 65, 85, 0.5);
+    border-color: var(--md-outline-variant);
   }
 
   .bottom-nav .nav-item {

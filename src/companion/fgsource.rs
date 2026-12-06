@@ -18,15 +18,39 @@ pub(super) static FG_OBSERVER_STARTED: OnceLock<()> = OnceLock::new();
 /// 首次 Apply 时惰性启动前台源线程（UidObserver → 轮询兜底）。
 pub(super) fn spawn_fg_observer_once() {
     FG_OBSERVER_STARTED.get_or_init(|| {
-        let sink: crate::fg_observer::FgSink =
-            std::sync::Arc::new(|top: &[String]| handle_fg_event(top));
-        crate::fg_observer::spawn_fg_source(sink);
+        #[cfg(target_os = "android")]
+        {
+            let sink: crate::fg_observer::FgSink =
+                std::sync::Arc::new(|top: &[String]| handle_fg_event(top));
+            crate::fg_observer::spawn_fg_source(sink);
+        }
+        #[cfg(not(target_os = "android"))]
+        let _ = handle_fg_event;
     });
 }
 
 /// 前台源（observer 或轮询）是否已就绪。
 pub(super) fn fg_ready() -> bool {
-    crate::fg_observer::FG_READY.load(std::sync::atomic::Ordering::Acquire)
+    #[cfg(target_os = "android")]
+    {
+        crate::fg_observer::FG_READY.load(std::sync::atomic::Ordering::Acquire)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        false
+    }
+}
+
+/// 返回当前处于 TOP 的包名集合副本。
+pub(super) fn current_top() -> Vec<String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::fg_observer::current_top()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Vec::new()
+    }
 }
 
 /// D2 限频告警间隔：同一分钟内最多一条 WARN。

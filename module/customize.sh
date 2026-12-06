@@ -45,14 +45,15 @@ CONFIG_DIR="/data/adb/morph_kit/config"
 CONFIG_FILE="$CONFIG_DIR/config.toml"
 
 chooseport() {
-    local timeout=10
-    local count=0
-    while [ $count -lt $timeout ]; do
-        local key_event=$(timeout 1 getevent -lc 1 2>&1 | grep VOLUME | grep " DOWN")
+    local deadline=$(($(date +%s) + 10))
+    while [ "$(date +%s)" -lt "$deadline" ]; do
+        local remain=$((deadline - $(date +%s)))
+        [ "$remain" -le 0 ] && break
+        # 持续读取并只过滤按键事件，避免触摸/传感器事件立刻打断计数循环
+        local key_event=$(timeout "$remain" getevent -l 2>/dev/null | grep -m 1 -E "KEY_VOLUME(UP|DOWN)[[:space:]]+DOWN")
         if [ -n "$key_event" ]; then
-            echo "$key_event" | grep VOLUMEUP > /dev/null && return 0 || return 1
+            echo "$key_event" | grep -q "KEY_VOLUMEUP" && return 0 || return 1
         fi
-        count=$((count + 1))
     done
     return 1
 }

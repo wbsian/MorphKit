@@ -158,6 +158,18 @@ fn render_map(config: &Config) -> HashMap<String, String> {
 
     let mut table = HashMap::with_capacity(packages.len());
     for package in packages {
+        if config.debug {
+            let claimants = config.conflicting_templates_for_package(&package);
+            if claimants.len() > 1 {
+                warn!(
+                    "Package {package} is claimed by {} templates [{}]; only '{}' takes effect, \
+                     the rest are silently ignored. Assign a package to at most one template.",
+                    claimants.len(),
+                    claimants.join(", "),
+                    claimants[0]
+                );
+            }
+        }
         if let Some(merged) = config.get_merged_config(&package) {
             table.insert(package.clone(), render_doc(config, &merged, &package));
         }
@@ -166,35 +178,54 @@ fn render_map(config: &Config) -> HashMap<String, String> {
 }
 
 /// companion 侧调用：config.toml 的 mtime 变了才重新渲染内存表。
+/// 整个「检查 mtime → 读取配置 → 更新 SPECS」持 `LAST_RENDER` 锁串行执行，
+/// 防止并发调用用旧快照覆写新快照，且仅在解析成功后更新 mtime。
 pub fn maybe_render() {
-    let Ok(metadata) = std::fs::metadata(crate::CONFIG_PATH) else {
-        return;
-    };
-    let Ok(mtime) = metadata.modified() else {
-        return;
-    };
-    {
-        let mut last = LAST_RENDER
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if last.as_ref() == Some(&mtime) {
+    let mut last = LAST_RENDER
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let mtime = match std::fs::metadata(crate::CONFIG_PATH).and_then(|m| m.modified()) {
+        Ok(mtime) => mtime,
+        Err(_) => {
+            // 配置文件已被删除：清空内存 spec 并关闭调试日志
+            if last.take().is_some() {
+                let mut guard = SPECS
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                *guard = None;
+                crate::companion::sync_log_level_from_config(false);
+            }
             return;
         }
-        *last = Some(mtime);
+    };
+
+    if last.as_ref() == Some(&mtime) {
+        return;
     }
 
     match crate::load_config() {
         Ok(Some(config)) => {
+            crate::companion::sync_log_level_from_config(config.debug);
             let table = render_map(&config);
             let count = table.len();
             let mut guard = SPECS
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             *guard = Some(table);
+            *last = Some(mtime);
             info!("Rendered {count} per-package spec(s) in memory");
         }
-        Ok(None) => {}
+        Ok(None) => {
+            let mut guard = SPECS
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            *guard = None;
+            *last = None;
+            crate::companion::sync_log_level_from_config(false);
+        }
         Err(err) => {
+            // 不更新 *last，确保写入完成（IN_CLOSE_WRITE）或修正后能重试渲染
             warn!("Spec render skipped, config load failed: {err:#}");
         }
     }
@@ -246,7 +277,13 @@ fn watch_config_events() {
     let mut buf = [0u8; 4096];
     loop {
         let read = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
-        if read <= 0 {
+        if read < 0 {
+            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            break;
+        }
+        if read == 0 {
             break;
         }
         maybe_render();

@@ -11,6 +11,7 @@ pub(super) struct PropAreaMapping {
     pub(super) end: usize,
     pub(super) path: String,
     pub(super) offset: u64,
+    pub(super) deleted: bool,
 }
 
 pub(super) fn collect_prop_area_mappings() -> Vec<PropAreaMapping> {
@@ -22,13 +23,13 @@ pub(super) fn collect_prop_area_mappings() -> Vec<PropAreaMapping> {
     for line in maps.lines() {
         let mut ws = line.split_whitespace();
         let Some(range) = ws.next() else { continue };
-        let Some(_perms) = ws.next() else { continue };
+        let Some(perms) = ws.next() else { continue };
         let Some(off_str) = ws.next() else { continue };
         let Some(_dev) = ws.next() else { continue };
         let Some(_inode) = ws.next() else { continue };
         let Some(path) = ws.next() else { continue };
 
-        if !path.starts_with("/dev/__properties__/") {
+        if perms.as_bytes().first() != Some(&b'r') || !path.starts_with("/dev/__properties__/") {
             continue;
         }
 
@@ -44,12 +45,17 @@ pub(super) fn collect_prop_area_mappings() -> Vec<PropAreaMapping> {
         let Ok(offset) = u64::from_str_radix(off_str, 16) else {
             continue;
         };
+        if offset != 0 || end <= start {
+            continue;
+        }
+        let deleted = ws.next() == Some("(deleted)");
 
         result.push(PropAreaMapping {
             start,
             end,
             path: path.to_string(),
             offset,
+            deleted,
         });
     }
     result

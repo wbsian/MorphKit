@@ -286,7 +286,8 @@ async function startConversion() {
 }
 
 async function saveConvertedTemplate() {
-  if (!convertedTemplateName.value) {
+  const name = convertedTemplateName.value.trim()
+  if (!name) {
     toast(t('settings.dialog.result.template_name_placeholder'))
     return
   }
@@ -294,12 +295,24 @@ async function saveConvertedTemplate() {
   if (!template) return
 
   try {
-    await configStore.saveConfig(() =>
-      configStore.setTemplate(convertedTemplateName.value, template)
-    )
+    if (configStore.getTemplates()[name]) {
+      const messageBox = await getMessageBox()
+      await messageBox.confirm(
+        t('templates.online.messages.exists_confirm', { name }),
+        t('templates.online.messages.exists_title'),
+        {
+          confirmButtonText: t('templates.online.messages.overwrite'),
+          cancelButtonText: t('common.cancel'),
+          type: 'warning',
+        }
+      )
+    }
+
+    await configStore.saveConfig(() => configStore.setTemplate(name, template, { replace: true }))
     toast(t('settings.messages.template_saved'))
     convertDialogVisible.value = false
   } catch (err) {
+    if (err === 'cancel') return
     toast(
       `${t('settings.messages.save_failed')}: ${err instanceof Error ? err.message : String(err)}`
     )
@@ -329,34 +342,35 @@ onActivated(() => {
 }
 
 .settings-section {
-  padding: 1.5rem;
-  border-radius: 1rem;
-  box-shadow: 0 2px 8px var(--shadow);
+  padding: 1.125rem 1.25rem;
+  border-radius: 1.125rem;
+  box-shadow: 0 1px 2px var(--shadow);
 }
 
 .section-title {
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: 600;
-  color: var(--text);
-  margin-bottom: 1rem;
+  color: var(--md-primary);
+  margin-bottom: 0.5rem;
 }
 
 .setting-item {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: 1rem 0;
+  padding: 0.875rem 0;
   border-bottom: 1px solid var(--border);
 }
 
 .setting-item:last-child {
   border-bottom: none;
+  padding-bottom: 0.25rem;
 }
 
 .setting-info {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.875rem;
   flex: 1;
 }
 
@@ -364,11 +378,11 @@ onActivated(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  background: var(--background);
-  border-radius: 0.5rem;
-  color: var(--primary);
+  width: 38px;
+  height: 38px;
+  background: var(--md-surface-container);
+  border-radius: 11px;
+  color: var(--md-primary);
   flex-shrink: 0;
 }
 

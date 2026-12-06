@@ -8,9 +8,15 @@ use std::{
     collections::HashMap,
     io::{Read, Write},
     os::unix::net::UnixStream,
+    time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
+
+/// 单帧 IPC 载荷上限（8 MiB），防止损坏长度头触发 OOM abort。
+pub(crate) const MAX_IPC_PAYLOAD: usize = 8 * 1024 * 1024;
+/// companion UnixStream 读写超时，防止异常阻塞拖死应用启动。
+pub(crate) const IPC_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct WriteLogRequest {
@@ -21,8 +27,8 @@ pub(super) fn read_companion_request(stream: &mut UnixStream) -> anyhow::Result<
     let mut len_buf = [0u8; 4];
     stream.read_exact(&mut len_buf)?;
     let payload_len = u32::from_le_bytes(len_buf) as usize;
-    if payload_len == 0 {
-        anyhow::bail!("empty request payload");
+    if payload_len == 0 || payload_len > MAX_IPC_PAYLOAD {
+        anyhow::bail!("invalid request payload length: {payload_len}");
     }
 
     let mut payload = vec![0u8; payload_len];

@@ -610,7 +610,8 @@ export const useOnlineTemplatesStore = defineStore('online-templates', () => {
         detail,
         error: null,
         updatedAt: timestamp,
-        version: bundleSha,
+        // 保留单文件 blob sha 作为缓存版本，避免后台刷新拉回新 git tree 时与 bundleSha 恒不匹配导致全量失效
+        version: item.sha || bundleSha,
       }
       seeded += 1
     }
@@ -629,7 +630,7 @@ export const useOnlineTemplatesStore = defineStore('online-templates', () => {
       const description = detail.meta?.description ?? detail.template.description
       return {
         ...item,
-        sha: bundleSha,
+        sha: item.sha || bundleSha,
         ...(description ? { description } : {}),
       }
     })
@@ -853,7 +854,9 @@ export const useOnlineTemplatesStore = defineStore('online-templates', () => {
         )
       }
 
-      await configStore.saveConfig(() => configStore.setTemplate(item.name, state.detail.template))
+      await configStore.saveConfig(() =>
+        configStore.setTemplate(item.name, state.detail.template, { replace: true })
+      )
       toast(t('templates.online.messages.import_success', { name: item.name }))
     } catch (error) {
       if (error !== 'cancel') {

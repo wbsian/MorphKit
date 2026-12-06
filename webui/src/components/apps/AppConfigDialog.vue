@@ -141,7 +141,6 @@ import { clearAppData } from '../../utils/ksu'
 import {
   configKeyScope,
   configWriteKey,
-  filterOutOwnConfigKeys,
   findOwnConfigKey,
   ownConfigKeys,
   parsePackageUser,
@@ -281,9 +280,10 @@ function handleConfigToggle(type: 'custom' | 'template', enabled: boolean) {
  * 只移除本实例自有键。分身的裸 base 键是「主应用的键 + 分身回退键」，绝不能由分身编辑删除
  * （历史 bug：分身改模板把主应用的 packages 一并清空，主应用变「未配置」）。
  */
-function removeOwnAppEntries(packageName: string): boolean {
+function removeOwnAppEntries(packageName: string, exactKeyOnly?: string | null): boolean {
   let removed = false
-  for (const key of ownConfigKeys(packageName)) {
+  const keys = exactKeyOnly ? [exactKeyOnly] : ownConfigKeys(packageName)
+  for (const key of keys) {
     if (!configStore.getApps().some((app) => app.package === key)) continue
     configStore.deleteApp(key)
     removed = true
@@ -291,11 +291,18 @@ function removeOwnAppEntries(packageName: string): boolean {
   return removed
 }
 
-function removeOwnTemplateEntries(packageName: string): boolean {
+function removeOwnTemplateEntries(
+  packageName: string,
+  options?: { exactKeyOnly?: string | null; excludeTemplate?: string }
+): boolean {
   let removed = false
+  const targetKeys = options?.exactKeyOnly
+    ? new Set([options.exactKeyOnly])
+    : new Set(ownConfigKeys(packageName))
   for (const { name, template } of configStore.templateEntries) {
+    if (options?.excludeTemplate && name === options.excludeTemplate) continue
     if (!template.packages?.length) continue
-    const packages = filterOutOwnConfigKeys(template.packages, packageName)
+    const packages = template.packages.filter((key) => !targetKeys.has(key))
     if (packages.length === template.packages.length) continue
     configStore.setTemplate(name, { ...template, packages })
     removed = true
@@ -422,6 +429,11 @@ async function removeTemplateConfig() {
 }
 
 function applyAppConfig(packageName: string, writeKey: string) {
+  // 若当前展示的是 user 0 精确键（pkg@0），未勾选的另一项只清理 pkg@0，
+  // 绝不顺带删掉供分身回退使用的裸 pkg 条目。
+  const scopedKeyOnly =
+    resolvedConfigKey.value && /@0$/.test(resolvedConfigKey.value) ? resolvedConfigKey.value : null
+
   if (hasTemplateConfig.value) {
     const targetName = selectedTemplate.value
     // 只有「换了模板」或「新启用模板配置」才写盘：原模板未变时不重复写，
@@ -429,18 +441,13 @@ function applyAppConfig(packageName: string, writeKey: string) {
     const templateSelectionChanged =
       !originalTemplateName.value || originalTemplateName.value !== targetName
 
-    if (originalTemplateName.value && templateSelectionChanged) {
-      // 换模板：只把本实例自有键从旧模板剔除；主应用的裸 base 键与别的分身键原样保留
-      const oldTemplate = templates.value[originalTemplateName.value]
-      if (oldTemplate?.packages?.length) {
-        const packages = filterOutOwnConfigKeys(oldTemplate.packages, packageName)
-        if (packages.length !== oldTemplate.packages.length) {
-          configStore.setTemplate(originalTemplateName.value, { ...oldTemplate, packages })
-        }
-      }
-    }
-
     if (templateSelectionChanged) {
+      // 换模板：从所有其他模板（含可能存在的冲突模板）中剔除本实例自有键，避免被靠前模板遮蔽
+      removeOwnTemplateEntries(packageName, {
+        exactKeyOnly: scopedKeyOnly,
+        excludeTemplate: targetName,
+      })
+
       const targetTemplate = templates.value[targetName]
       if (targetTemplate) {
         const packages = targetTemplate.packages ? [...targetTemplate.packages] : []
@@ -454,7 +461,7 @@ function applyAppConfig(packageName: string, writeKey: string) {
       }
     }
   } else {
-    removeOwnTemplateEntries(packageName)
+    removeOwnTemplateEntries(packageName, { exactKeyOnly: scopedKeyOnly })
   }
 
   if (hasCustomConfig.value) {
@@ -467,7 +474,7 @@ function applyAppConfig(packageName: string, writeKey: string) {
       configStore.setApp(toAppConfig(writeKey))
     }
   } else {
-    removeOwnAppEntries(packageName)
+    removeOwnAppEntries(packageName, scopedKeyOnly)
   }
 }
 

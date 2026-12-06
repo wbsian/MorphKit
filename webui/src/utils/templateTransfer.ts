@@ -12,6 +12,9 @@ const TEMPLATE_SIGNAL_KEYS = [
   'model',
   'device',
   'product',
+  'hardware',
+  'board',
+  'soc_model',
   'name',
   'marketname',
   'fingerprint',
@@ -22,7 +25,11 @@ const TEMPLATE_SIGNAL_KEYS = [
   'characteristics',
   'android_version',
   'sdk_int',
+  'dpi',
   'custom_props',
+  'force_denylist_unmount',
+  'hide_maps',
+  'companion_resetprop',
 ]
 
 type UnknownRecord = Record<string, unknown>

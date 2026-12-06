@@ -58,6 +58,13 @@ pub static FG_READY: AtomicBool = AtomicBool::new(false);
 /// 中途切一次小窗，目标 app 立刻掉回真值，检测侧就是
 /// 「Build 仍是伪装值 / Java+Native 全是真值」的三源不一致。
 static CURRENT_TOP: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// 串行化多线程 binder 回调的 publish 顺序，防止进/出 TOP 事件乱序覆盖 CURRENT_TOP 与会话状态。
+static PUBLISH_LOCK: Mutex<()> = Mutex::new(());
+
+/// Android UID 中 userId 乘数（`uid = userId * 100000 + appId`）。
+const AID_USER_OFFSET: i32 = 100_000;
+/// Android 应用最小 appId（`< 10000` 为系统/内核保留 UID，不在 packages.list 中）。
+const FIRST_APPLICATION_APP_ID: i32 = 10_000;
 
 /// 返回当前 TOP 包名集合的副本（空 = 过渡/未知）。
 pub fn current_top() -> Vec<String> {
@@ -80,10 +87,10 @@ pub type FgSink = Arc<dyn Fn(&[String]) + Send + Sync>;
 
 /// UidObserver 回调状态。
 pub struct UidObserverState {
-    /// uid → 包名（全量，来自 packages.list）。
+    /// appId → 包名列表（全量，来自 packages.list；支持 sharedUserId 多包共享同一 appId）。
     /// 注册时快照可能过期（新装/更新 app 不在快照内）：
     /// 查询 miss 时重读 packages.list 定向刷新，保证"即装即测"不被前台门控漏判。
-    uid_to_pkg: Mutex<HashMap<i32, String>>,
+    uid_to_pkg: Mutex<HashMap<i32, Vec<String>>>,
     /// 当前处于 TOP 的 uid 集合（多窗口/小窗下可同时有多个）。
     top_uids: Mutex<HashSet<i32>>,
     sink: FgSink,
@@ -133,18 +140,28 @@ impl UidObserverState {
         self.publish(&uids, uid, TopEvent::Gone);
     }
 
-    /// ② 解析成包名集合（miss 时重读 packages.list 定向刷新）；③ 先落基线、
-    /// 再喂 companion（Apply 用 `current_top()` 关掉竞态）。
+    /// ② 解析成包名集合（miss 时重读 packages.list 定向刷新）；③ 串行落基线并喂给 companion。
     fn publish(&self, uids: &[i32], changed_uid: i32, event: TopEvent) {
+        let _publish_guard = PUBLISH_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+
         let (changed_pkg, pkgs) = {
-            let mut map = self.uid_to_pkg.lock().unwrap();
-            let changed_pkg = pkg_for_uid(&mut map, changed_uid).unwrap_or_else(|| "-".to_string());
+            let mut map = self
+                .uid_to_pkg
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let changed_pkg = pkg_for_uid(&mut map, changed_uid)
+                .map(|list| list.join(","))
+                .unwrap_or_else(|| "-".to_string());
             let mut pkgs: Vec<String> = Vec::with_capacity(uids.len());
             for &u in uids {
-                if let Some(p) = pkg_for_uid(&mut map, u)
-                    && !pkgs.contains(&p)
-                {
-                    pkgs.push(p);
+                if let Some(list) = pkg_for_uid(&mut map, u) {
+                    for p in list {
+                        if !pkgs.contains(&p) {
+                            pkgs.push(p);
+                        }
+                    }
                 }
             }
             (changed_pkg, pkgs)
@@ -161,7 +178,9 @@ impl UidObserverState {
                 info!("fg observer: uid {changed_uid} gone -> {changed_pkg} (top={pkgs:?})");
             }
         }
-        *CURRENT_TOP.lock().unwrap() = pkgs.clone();
+        *CURRENT_TOP
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = pkgs.clone();
         (self.sink)(&pkgs);
     }
 }
@@ -174,15 +193,20 @@ enum TopEvent {
     Gone,
 }
 
-/// uid → 包名；miss 时重读 `/data/system/packages.list` 后重试。
-fn pkg_for_uid(map: &mut HashMap<i32, String>, uid: i32) -> Option<String> {
-    if let Some(p) = map.get(&uid) {
+/// uid → 包名列表：`/data/system/packages.list` 存的是 `appId`（`uid % 100000`），
+/// 必须先归一化 appId 才能命中多用户/分身（`@999`、`@10` 等）的 UID；
+/// 仅应用 appId（`>= 10000`）miss 时才重读磁盘，避免系统 UID 触发高频磁盘读取。
+fn pkg_for_uid(map: &mut HashMap<i32, Vec<String>>, uid: i32) -> Option<Vec<String>> {
+    let app_id = uid.rem_euclid(AID_USER_OFFSET);
+    if let Some(p) = map.get(&app_id) {
         return Some(p.clone());
     }
-    if let Ok(fresh) = read_packages_list() {
+    if app_id >= FIRST_APPLICATION_APP_ID
+        && let Ok(fresh) = read_packages_list()
+    {
         *map = fresh;
     }
-    map.get(&uid).cloned()
+    map.get(&app_id).cloned()
 }
 
 impl IUidObserver for UidObserverState {
@@ -241,6 +265,12 @@ pub fn spawn_fg_source(sink: FgSink) {
 
 /// 注册 UidObserver 并启动 binder 线程池接收回调。返回 Ok 表示已接管前台源。
 fn register_observer(sink: FgSink) -> anyhow::Result<()> {
+    // Android 10 (API 29) 的 IUidObserver::onUidStateChanged 仅有 3 个参数（无 capability），
+    // 若在此版本注册会因 Parcel 反序列化失败静默丢弃全部事件；直接退回 dumpsys 轮询兜底。
+    if android_sdk_int().is_some_and(|sdk| sdk < 30) {
+        anyhow::bail!("Android 10 (API < 30) IUidObserver ABI lacks capability parameter");
+    }
+
     ProcessState::init_default()
         .map_err(|e| anyhow::anyhow!("binder ProcessState init failed: {e}"))?;
 
@@ -277,10 +307,22 @@ fn register_observer(sink: FgSink) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// 读 `/data/system/packages.list`（每行 `<pkg> <uid> ...`）构建 uid→包名。
-fn read_packages_list() -> anyhow::Result<HashMap<i32, String>> {
+/// 读取系统当前 `ro.build.version.sdk`，失败返回 `None`。
+fn android_sdk_int() -> Option<u32> {
+    let out = std::process::Command::new("getprop")
+        .arg("ro.build.version.sdk")
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&out.stdout).trim().parse().ok()
+}
+
+/// 读 `/data/system/packages.list`（每行 `<pkg> <appId> ...`）构建 appId→包名列表。
+fn read_packages_list() -> anyhow::Result<HashMap<i32, Vec<String>>> {
     let content = std::fs::read_to_string(PACKAGES_LIST)?;
-    let mut map = HashMap::new();
+    let mut map: HashMap<i32, Vec<String>> = HashMap::new();
     for line in content.lines() {
         let mut it = line.split_whitespace();
         let (Some(pkg), Some(uid)) = (it.next(), it.next()) else {
@@ -289,7 +331,10 @@ fn read_packages_list() -> anyhow::Result<HashMap<i32, String>> {
         let Ok(uid) = uid.parse::<i32>() else {
             continue;
         };
-        map.entry(uid).or_insert_with(|| pkg.to_string());
+        let entry = map.entry(uid).or_default();
+        if !entry.iter().any(|existing| existing == pkg) {
+            entry.push(pkg.to_string());
+        }
     }
     if map.is_empty() {
         return Err(anyhow::anyhow!("no entries parsed from {PACKAGES_LIST}"));
@@ -329,17 +374,23 @@ fn exec_dumpsys_focus() -> String {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
         _ => return "-".to_string(),
     };
-    // 优先 mCurrentFocus，其次 mFocusedApp
+    // 优先 mCurrentFocus，解析为 "-"（如 mCurrentFocus=null / StatusBar）时回退 mFocusedApp
     for line in text.lines() {
         let l = line.trim();
         if let Some(v) = l.strip_prefix("mCurrentFocus=") {
-            return parse_window_ref(v);
+            let parsed = parse_window_ref(v);
+            if parsed != "-" {
+                return parsed;
+            }
         }
     }
     for line in text.lines() {
         let l = line.trim();
         if let Some(v) = l.strip_prefix("mFocusedApp=") {
-            return parse_window_ref(v);
+            let parsed = parse_window_ref(v);
+            if parsed != "-" {
+                return parsed;
+            }
         }
     }
     "-".to_string()

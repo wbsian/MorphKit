@@ -156,52 +156,49 @@ pub(super) fn cow_patch_new(
         return Ok(false);
     }
 
-    // 在所有匹配的 area 里 emplace（确保 bionic 无论读哪个 area 都能拿到）
+    // 在所有匹配的 area 里 emplace（同一路径可能存在活跃/非活跃多份映射，需逐个尝试）
     let mut any_inserted = false;
     for path in &target_paths {
-        let mapping = match mappings.iter().find(|m| &m.path == path) {
-            Some(m) => m,
-            None => continue,
-        };
+        for mapping in mappings.iter().filter(|m| &m.path == path) {
+            let Ok((addr, size)) = writable_area_for_mapping(mapping, mappings, backend) else {
+                continue;
+            };
+            let Ok(mut area) = open_area(addr, size) else {
+                continue;
+            };
 
-        let Ok((addr, size)) = writable_area_for_mapping(mapping, mappings, backend) else {
-            continue;
-        };
-        let Ok(mut area) = open_area(addr, size) else {
-            continue;
-        };
+            if let Ok(Some(_)) = area.find(key) {
+                continue;
+            }
 
-        if let Ok(Some(_)) = area.find(key) {
-            continue;
-        }
-
-        match area.emplace(key, value.as_bytes(), 0) {
-            Ok(()) => {
-                if let Ok(Some(data_off)) = area.find(key) {
-                    let serial = area.read_serial(data_off);
-                    // long prop 的 serial 长度字段是固定 legacy 值
-                    // （LONG_LEGACY_ERROR），只验证 long 标志；inline prop
-                    // 验证长度字段与值一致。
-                    let verified = if serial & PROP_INFO_LONG_FLAG != 0 {
-                        value.len() >= PROP_VALUE_MAX
-                    } else {
-                        (serial >> 24) as usize == value.len()
-                    };
-                    if verified {
-                        info!(
-                            "COW trie: inserted '{key}' (serial_ok, len={}) into {}",
-                            value.len(),
-                            mapping.path
-                        );
-                        any_inserted = true;
+            match area.emplace(key, value.as_bytes(), 0) {
+                Ok(()) => {
+                    if let Ok(Some(data_off)) = area.find(key) {
+                        let serial = area.read_serial(data_off);
+                        // long prop 的 serial 长度字段是固定 legacy 值
+                        // （LONG_LEGACY_ERROR），只验证 long 标志；inline prop
+                        // 验证长度字段与值一致。
+                        let verified = if serial & PROP_INFO_LONG_FLAG != 0 {
+                            value.len() >= PROP_VALUE_MAX
+                        } else {
+                            (serial >> 24) as usize == value.len()
+                        };
+                        if verified {
+                            info!(
+                                "COW trie: inserted '{key}' (serial_ok, len={}) into {}",
+                                value.len(),
+                                mapping.path
+                            );
+                            any_inserted = true;
+                        }
                     }
                 }
-            }
-            Err(e) => {
-                warn!(
-                    "COW trie: emplace failed for '{key}' in {}: {e}",
-                    mapping.path
-                );
+                Err(e) => {
+                    warn!(
+                        "COW trie: emplace failed for '{key}' in {}: {e}",
+                        mapping.path
+                    );
+                }
             }
         }
     }

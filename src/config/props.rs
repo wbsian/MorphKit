@@ -127,7 +127,8 @@ impl Config {
             insert_build_family(&mut map, "version.sdk", &sdk_int.to_string());
         }
 
-        // 自定义属性：已知属性族先整族展开，精确 key 随后覆盖（优先级最高）
+        // 自定义属性：已知属性族先整族展开，精确 key 随后覆盖（优先级最高）；
+        // 标记为 __DELETE__ 的 key 需同时从 map 移除，避免既写入又删除的冲突。
         if let Some(custom_props) = &merged.custom_props {
             for (key, value) in custom_props {
                 if value == "__DELETE__" {
@@ -144,6 +145,7 @@ impl Config {
             }
             for (key, value) in custom_props {
                 if value == "__DELETE__" {
+                    map.remove(key);
                     continue;
                 }
                 let final_value = if value == "__EMPTY__" { "" } else { value };
@@ -173,7 +175,9 @@ impl Config {
         if merged.model.as_ref().is_some_and(|s| s == "__DELETE__") {
             delete_product_family(&mut delete_props, "model");
         }
-        if merged.name.as_ref().is_some_and(|s| s == "__DELETE__") {
+        if merged.name.as_deref() == Some("__DELETE__")
+            || merged.product.as_deref() == Some("__DELETE__")
+        {
             delete_product_family(&mut delete_props, "name");
             delete_props.push("ro.build.product".to_string());
         }

@@ -142,26 +142,31 @@ onUnmounted(() => {
 .apps-list .app-card {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 1rem;
-  border-radius: 0.75rem;
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  box-shadow: 0 1px 4px var(--shadow);
+  gap: 0.875rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  box-shadow: 0 1px 2px var(--shadow);
   /* 只过渡反馈需要的属性;box-shadow/背景过渡在滚动列表里是纯浪费 */
-  transition: transform 0.15s ease;
+  transition:
+    transform 0.14s ease,
+    border-color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
   /* 跳过视口外卡片的布局/绘制(近似虚拟化),auto 关键字记录上次实际高度 */
   contain: layout style paint;
   content-visibility: auto;
-  contain-intrinsic-size: auto 96px;
+  contain-intrinsic-size: auto 92px;
+}
+
+.apps-list .app-card:hover {
+  border-color: color-mix(in srgb, var(--md-primary) 40%, var(--md-outline-variant));
 }
 
 .apps-list .app-card:active {
-  transform: scale(0.98);
-  box-shadow: 0 1px 3px var(--shadow);
+  transform: scale(0.985);
 }
 
 .app-icon-container {
@@ -237,29 +242,30 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: 0.75rem;
-  padding: 0.125rem 0.5rem;
-  border-radius: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
 }
 
 .app-status.configured {
-  background: rgba(34, 197, 94, 0.1);
-  color: #22c55e;
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
 }
 
 .app-status.inherited {
-  background: rgba(59, 130, 246, 0.12);
-  color: #3b82f6;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
 }
 
 .app-status.unconfigured {
-  background: rgba(156, 163, 175, 0.1);
-  color: var(--text-secondary);
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
 }
 
 .app-status.not-installed {
-  background: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
 }
 
 .app-actions {

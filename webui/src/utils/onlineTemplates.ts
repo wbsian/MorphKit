@@ -118,9 +118,16 @@ function getSourceConfig(source: OnlineTemplateSource) {
   return SOURCE_CONFIGS[source]
 }
 
+function encodePathSegments(path: string): string {
+  return path
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/')
+}
+
 function buildContentsApiUrl(source: OnlineTemplateSource, path: string): string {
   const config = getSourceConfig(source)
-  return `${config.apiBase}/repos/${config.owner}/${config.repo}/contents/${path}?ref=main`
+  return `${config.apiBase}/repos/${config.owner}/${config.repo}/contents/${encodePathSegments(path)}?ref=main`
 }
 
 function buildTreeUrl(source: OnlineTemplateSource): string {
@@ -129,11 +136,11 @@ function buildTreeUrl(source: OnlineTemplateSource): string {
 }
 
 function buildRawUrl(source: OnlineTemplateSource, path: string): string {
-  return `${getSourceConfig(source).rawBase}/${path}`
+  return `${getSourceConfig(source).rawBase}/${encodePathSegments(path)}`
 }
 
 function buildCdnUrl(source: OnlineTemplateSource, path: string): string {
-  return `${getSourceConfig(source).cdnBase}/${path}`
+  return `${getSourceConfig(source).cdnBase}/${encodePathSegments(path)}`
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -249,34 +256,49 @@ async function requestTextViaFetch(
 
   const controller = new AbortController()
   const onAbort = () => controller.abort()
-  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  let timeoutId: number | undefined
 
   if (signal) {
     signal.addEventListener('abort', onAbort, { once: true })
   }
 
   try {
-    const response = await fetch(url, {
-      headers: {
-        Accept: accept,
-      },
-      cache: 'no-store',
-      signal: controller.signal,
-    })
+    const fetchTask = (async () => {
+      const response = await fetch(url, {
+        headers: {
+          Accept: accept,
+        },
+        cache: 'no-store',
+        signal: controller.signal,
+      })
 
-    if (!response.ok) {
-      const remaining = response.headers.get('X-RateLimit-Remaining')
-      const retryAfter = response.headers.get('Retry-After')
-      if (response.status === 429 || remaining === '0' || retryAfter !== null) {
-        throw new RateLimitError()
+      if (!response.ok) {
+        const remaining = response.headers.get('X-RateLimit-Remaining')
+        const retryAfter = response.headers.get('Retry-After')
+        if (response.status === 429 || remaining === '0' || retryAfter !== null) {
+          throw new RateLimitError()
+        }
+
+        throw new Error(`HTTP ${response.status}`)
       }
 
-      throw new Error(`HTTP ${response.status}`)
-    }
+      return await response.text()
+    })()
 
-    return await response.text()
+    // 超时单独 reject 普通 Error（非 AbortError），避免与外部用户取消混淆而阻断兜底与重试
+    const timeoutTask = new Promise<never>((_, reject) => {
+      timeoutId = window.setTimeout(() => {
+        fetchTask.catch(() => {})
+        controller.abort()
+        reject(new Error(`Request timed out after ${REQUEST_TIMEOUT_MS}ms`))
+      }, REQUEST_TIMEOUT_MS)
+    })
+
+    return await Promise.race([fetchTask, timeoutTask])
   } finally {
-    window.clearTimeout(timeoutId)
+    if (timeoutId !== undefined) {
+      window.clearTimeout(timeoutId)
+    }
     if (signal) {
       signal.removeEventListener('abort', onAbort)
     }

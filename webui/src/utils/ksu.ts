@@ -260,6 +260,7 @@ function shellQuotePath(value: string): string {
 
 function hasHeredocDelimiter(content: string, delimiter: string): boolean {
   const normalized = content.replace(/\r\n/g, '\n')
+  if (normalized === delimiter) return true
   if (normalized.includes(`\n${delimiter}\n`)) return true
   if (normalized.startsWith(`${delimiter}\n`)) return true
   if (normalized.endsWith(`\n${delimiter}`)) return true
@@ -377,7 +378,7 @@ async function fetchPackageInfos(packageNames: string[]): Promise<KernelSUPackag
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  if (typeof (globalThis as any).ksu?.getPackagesInfo === 'undefined') {
+  if (!pm.support && typeof (globalThis as any).ksu?.getPackagesInfo === 'undefined') {
     return []
   }
 

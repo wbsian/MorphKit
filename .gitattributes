@@ -1,3 +1,4 @@
 # Force LF line endings for shell scripts under module/
 # (CRLF breaks Magisk/KernelSU module scripts)
 module/**/*.sh text eol=lf
+module/META-INF/com/google/android/update-binary text eol=lf

@@ -192,7 +192,7 @@ class WebUIBuilder:
         except KeyboardInterrupt:
             logger.info("开发服务器已停止")
     
-    def build(self) -> bool:
+    def build(self, skip_deps_check: bool = False) -> bool:
         """构建生产版本"""
         if not self.check_node_npm():
             return False
@@ -202,17 +202,20 @@ class WebUIBuilder:
         # 步骤 0: 依赖一致性检查与安装（复现 CI 的 npm ci，提前发现 lock 不同步）
         # CI 第 8 步用 `npm ci` 严格校验 package.json 与 package-lock.json 是否同步，
         # 本地预先跑一遍可在提交前暴露 "Missing ... from lock file" 之类的问题。
-        logger.info("=== 依赖一致性检查 (npm ci) ===")
-        ci_check = self.run_command(
-            ["npm", "ci", "--no-audit", "--no-fund"],
-            "npm ci 依赖一致性校验",
-            use_npm=True,
-        )
-        if not ci_check:
-            logger.error("❌ 依赖一致性检查失败：package.json 与 package-lock.json 不同步")
-            logger.error("   请在 webui 目录运行 `npm install` 更新 lock 文件后再提交，避免 CI 失败")
-            return False
-        logger.info("✅ 依赖一致性检查通过")
+        if not skip_deps_check:
+            logger.info("=== 依赖一致性检查 (npm ci) ===")
+            ci_check = self.run_command(
+                ["npm", "ci", "--no-audit", "--no-fund"],
+                "npm ci 依赖一致性校验",
+                use_npm=True,
+            )
+            if not ci_check:
+                logger.error("❌ 依赖一致性检查失败：package.json 与 package-lock.json 不同步")
+                logger.error("   请在 webui 目录运行 `npm install` 更新 lock 文件后再提交，避免 CI 失败")
+                return False
+            logger.info("✅ 依赖一致性检查通过")
+        else:
+            logger.info("=== 已跳过依赖一致性检查 (--skip-deps-check) ===")
 
         # 步骤 1: TypeScript 类型检查（强制检查，失败时停止构建）
         logger.info("=== TypeScript 类型检查 ===")
@@ -374,7 +377,7 @@ def main():
             
             write_console_line("")
             write_console_line("=== 执行构建流程 ===")
-            if not builder.build():
+            if not builder.build(skip_deps_check=args.skip_deps_check):
                 write_console_line("❌ 构建失败")
                 sys.exit(1)
             

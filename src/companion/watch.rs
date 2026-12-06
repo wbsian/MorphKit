@@ -6,16 +6,16 @@
 
 use std::{
     os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
-    sync::atomic::{AtomicI32, AtomicU64, Ordering},
+    sync::{
+        Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
 
 use log::{debug, info, warn};
 
-use super::{
-    procs::{process_start_time, session_process_alive},
-    session::reap_dead_session,
-};
+use super::{procs::session_process_alive, session::reap_dead_session};
 
 /// 会话代次：激活 / 失活 / 接管都会 +1，让上一轮的会话死亡监视线程自行退出。
 pub(super) static SESSION_GEN: AtomicU64 = AtomicU64::new(0);
@@ -23,9 +23,9 @@ pub(super) static SESSION_GEN: AtomicU64 = AtomicU64::new(0);
 /// 会话死亡监视的轮询周期（只在**已激活**、且内核没有 `pidfd_open` 时使用）。
 pub(super) const SESSION_WATCH_INTERVAL: Duration = Duration::from_secs(1);
 
-/// 会话监视的唤醒 fd（`eventfd`，pidfd 路径专用）：失活/接管时写一下让线程立刻退出。
-/// `-1` = 当前没有登记的监视线程。
-pub(super) static SESSION_WAKE_FD: AtomicI32 = AtomicI32::new(-1);
+/// 会话监视的唤醒 fd（`eventfd`，pidfd 路径专用）：由互斥锁保护，防止 `poke_session_watch`
+/// 与 `WatchFds::drop` 并发导致 FD 复用后写串到其他 socket/文件。
+static SESSION_WAKE_FD: Mutex<Option<RawFd>> = Mutex::new(None);
 
 /// `epoll` 事件 token：pidfd 可读 = 目标进程退出。
 pub(super) const EXIT_TOKEN: u64 = 1;
@@ -53,10 +53,12 @@ pub(super) const SYS_PIDFD_OPEN: libc::c_long = 434;
 /// 两条路径都只在**已激活**期间存在，`SESSION_GEN` 代次变化即刻退出。
 pub(super) fn spawn_session_watch(pid: u32, start_time: Option<u64>, package: String) {
     let generation = SESSION_GEN.fetch_add(1, Ordering::AcqRel) + 1;
+    // 唤醒任何仍在 epoll_wait 中的旧监视线程，避免被新登记覆盖后永久挂起
+    poke_session_watch();
     let spawned = std::thread::Builder::new()
         .name("fg-session-watch".into())
         .spawn(move || match pidfd_open(pid) {
-            Ok(pidfd) => wait_pidfd(pidfd, generation, pid, package),
+            Ok(pidfd) => wait_pidfd(pidfd, generation, pid, start_time, package),
             Err(err) => {
                 info!("session watch: pidfd unavailable ({err}); falling back to 1s poll");
                 wait_poll(generation, pid, start_time, package);
@@ -69,7 +71,19 @@ pub(super) fn spawn_session_watch(pid: u32, start_time: Option<u64>, package: St
 
 /// 纯事件驱动路径：`pidfd` 可读 = 目标进程已退出；`eventfd` 可读 = 本轮监视作废
 /// （失活 / 接管 / 新一轮激活），立刻收摊。
-pub(super) fn wait_pidfd(pidfd: OwnedFd, generation: u64, pid: u32, package: String) {
+pub(super) fn wait_pidfd(
+    pidfd: OwnedFd,
+    generation: u64,
+    pid: u32,
+    start_time: Option<u64>,
+    package: String,
+) {
+    // 校验 pidfd 打开后对应的仍是原进程（防止打开前 PID 已被回收复用）
+    if !session_process_alive(pid, start_time) {
+        reap_dead_session(generation, pid, &package);
+        return;
+    }
+
     let mut fds = WatchFds {
         pidfd: Some(pidfd),
         epfd: None,
@@ -80,7 +94,7 @@ pub(super) fn wait_pidfd(pidfd: OwnedFd, generation: u64, pid: u32, package: Str
         Ok(pair) => pair,
         Err(e) => {
             info!("session watch: epoll/eventfd unavailable ({e}); falling back to 1s poll");
-            wait_poll(generation, pid, process_start_time(pid), package);
+            wait_poll(generation, pid, start_time, package);
             return;
         }
     };
@@ -92,16 +106,23 @@ pub(super) fn wait_pidfd(pidfd: OwnedFd, generation: u64, pid: u32, package: Str
     .and_then(|()| epoll_add(epfd.as_raw_fd(), wakefd.as_raw_fd(), WAKE_TOKEN));
     if let Err(e) = registered {
         info!("session watch: epoll registration failed ({e}); falling back to 1s poll");
-        wait_poll(generation, pid, process_start_time(pid), package);
+        wait_poll(generation, pid, start_time, package);
         return;
     }
 
+    let wake_raw = wakefd.as_raw_fd();
     fds.epfd = Some(epfd);
     fds.wakefd = Some(wakefd);
-    SESSION_WAKE_FD.store(
-        fds.wakefd.as_ref().expect("wakefd present").as_raw_fd(),
-        Ordering::Release,
-    );
+    {
+        let mut wake_guard = SESSION_WAKE_FD
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        // 在锁内先检查代次：若在注册前已被 invalidate，直接退出，避免丢失唤醒并覆盖新一轮 wakefd
+        if generation_stale(generation) {
+            return;
+        }
+        *wake_guard = Some(wake_raw);
+    }
     debug!("session watch: pidfd + epoll armed for pid {pid}");
 
     loop {
@@ -155,18 +176,19 @@ pub(super) fn invalidate() {
 }
 
 pub(super) fn poke_session_watch() {
-    let fd = SESSION_WAKE_FD.load(Ordering::Acquire);
-    if fd >= 0 {
+    let wake_guard = SESSION_WAKE_FD
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(fd) = *wake_guard {
         let one: u64 = 1;
-        // SAFETY: fd 由监视线程创建、在它退出前关闭；这里只做一次 8 字节写入。
-        // 写入失败（EBADF / EAGAIN）不影响正确性——线程下一轮代次校验也会退出。
+        // SAFETY: 持锁期间 WatchFds::drop 无法关闭该 eventfd，确保不会写到被复用的无关 FD。
         unsafe {
             libc::write(fd, (&one as *const u64).cast(), std::mem::size_of::<u64>());
         }
     }
 }
 
-/// 监视线程持有的 fd 集合；析构时关闭它们并注销 `SESSION_WAKE_FD`。
+/// 监视线程持有的 fd 集合；析构时在锁内注销并关闭 `wakefd`，彻底消除 FD 复用竞态。
 pub(super) struct WatchFds {
     pidfd: Option<OwnedFd>,
     epfd: Option<OwnedFd>,
@@ -177,8 +199,12 @@ impl Drop for WatchFds {
     fn drop(&mut self) {
         if let Some(wakefd) = self.wakefd.take() {
             let raw = wakefd.as_raw_fd();
-            // 只有登记的仍是我们自己时才清空，避免踩掉新一轮监视的登记。
-            let _ = SESSION_WAKE_FD.compare_exchange(raw, -1, Ordering::AcqRel, Ordering::Acquire);
+            let mut wake_guard = SESSION_WAKE_FD
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if *wake_guard == Some(raw) {
+                *wake_guard = None;
+            }
             drop(wakefd);
         }
     }

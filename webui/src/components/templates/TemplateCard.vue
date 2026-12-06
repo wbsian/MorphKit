@@ -165,17 +165,23 @@ const compactTags = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   background: var(--md-surface-container);
   border: none;
-  border-radius: 0.5rem;
+  border-radius: 11px;
   color: var(--text);
   cursor: pointer;
   transition:
     background-color 0.15s ease,
+    color 0.15s ease,
     transform 0.12s ease;
   -webkit-tap-highlight-color: transparent;
+}
+
+.icon-btn:hover {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
 }
 
 .icon-btn:active {
@@ -184,9 +190,13 @@ const compactTags = computed(() => {
   transform: scale(0.95);
 }
 
+.icon-btn.danger:hover {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
 .icon-btn.danger:active {
-  background: #dc2626;
-  border-color: #dc2626;
+  background: var(--md-error);
   color: #ffffff;
 }
 

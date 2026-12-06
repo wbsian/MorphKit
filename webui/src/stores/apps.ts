@@ -6,7 +6,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { InstalledApp } from '../types'
 import { getAppsInfo, getInstalledApps } from '../utils/ksu'
-import { normalizePackageName } from '../utils/package'
+import { packageInstanceKey } from '../utils/package'
 
 interface LoadInstalledAppsOptions {
   includeSystem?: boolean
@@ -58,7 +58,7 @@ export const useAppsStore = defineStore('apps', () => {
     const appMap = new Map(installedApps.value.map((app) => [app.packageName, app]))
     for (const app of apps) {
       appMap.set(app.packageName, mergeInstalledApp(appMap.get(app.packageName), app))
-      resolvedPackages.add(normalizePackageName(app.packageName))
+      resolvedPackages.add(packageInstanceKey(app.packageName))
     }
 
     installedApps.value = Array.from(appMap.values())
@@ -70,7 +70,7 @@ export const useAppsStore = defineStore('apps', () => {
     const nextInfo = { ...resolvedPackageInfo.value }
     for (const app of apps) {
       nextInfo[app.packageName] = mergeInstalledApp(nextInfo[app.packageName], app)
-      resolvedPackages.add(normalizePackageName(app.packageName))
+      resolvedPackages.add(packageInstanceKey(app.packageName))
     }
 
     resolvedPackageInfo.value = nextInfo
@@ -83,8 +83,8 @@ export const useAppsStore = defineStore('apps', () => {
           .map((pkg) => pkg.trim())
           .filter(Boolean)
           .filter((pkg) => {
-            const normalized = normalizePackageName(pkg)
-            return !resolvedPackages.has(normalized) && !resolvingPackages.has(normalized)
+            const instanceKey = packageInstanceKey(pkg)
+            return !resolvedPackages.has(instanceKey) && !resolvingPackages.has(instanceKey)
           })
       )
     )
@@ -93,15 +93,15 @@ export const useAppsStore = defineStore('apps', () => {
       return
     }
 
-    const normalizedPackages = unresolved.map((pkg) => normalizePackageName(pkg))
-    normalizedPackages.forEach((pkg) => resolvingPackages.add(pkg))
+    const instanceKeys = unresolved.map((pkg) => packageInstanceKey(pkg))
+    instanceKeys.forEach((key) => resolvingPackages.add(key))
 
     await runWithLoading(async () => {
       const apps = await getAppsInfo(unresolved)
-      normalizedPackages.forEach((pkg) => resolvedPackages.add(pkg))
+      instanceKeys.forEach((key) => resolvedPackages.add(key))
       upsertResolvedPackageInfo(apps)
     }).finally(() => {
-      normalizedPackages.forEach((pkg) => resolvingPackages.delete(pkg))
+      instanceKeys.forEach((key) => resolvingPackages.delete(key))
     })
   }
 

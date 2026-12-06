@@ -173,13 +173,20 @@ onActivated(() => {
 }
 
 .hero-card {
-  background: var(--md-primary-container);
+  background:
+    radial-gradient(
+      circle at 92% 14%,
+      color-mix(in srgb, var(--md-primary) 16%, transparent) 0%,
+      transparent 55%
+    ),
+    var(--md-primary-container);
   color: var(--md-on-primary-container);
+  border: 1px solid color-mix(in srgb, var(--md-primary) 18%, transparent);
   border-radius: 1.25rem;
-  padding: 1.125rem;
+  padding: 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 0.875rem;
+  gap: 0.9rem;
 }
 
 .hero-header {
@@ -253,9 +260,10 @@ onActivated(() => {
 .cap-tag {
   font-size: 0.72rem;
   font-weight: 500;
-  padding: 0.2rem 0.55rem;
-  border-radius: 8px;
-  background: var(--md-surface-container-low);
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--md-surface-container-low) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--md-primary) 14%, transparent);
   color: var(--md-on-surface);
 }
 
@@ -270,7 +278,7 @@ onActivated(() => {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.35rem;
-  padding: 1rem;
+  padding: 1.05rem;
   background: var(--md-surface-container-low);
   border: 1px solid var(--md-outline-variant);
   border-radius: 1.125rem;
@@ -278,8 +286,18 @@ onActivated(() => {
   text-align: left;
   transition:
     background-color 0.15s ease,
+    border-color 0.15s ease,
     transform 0.12s ease;
   -webkit-tap-highlight-color: transparent;
+}
+
+.kpi-card:hover {
+  border-color: color-mix(in srgb, var(--md-primary) 45%, var(--md-outline-variant));
+}
+
+.kpi-card:hover .kpi-arrow {
+  transform: translateX(2px);
+  color: var(--md-primary);
 }
 
 .kpi-card:active {
@@ -316,6 +334,9 @@ onActivated(() => {
 
 .kpi-arrow {
   color: var(--md-on-surface-variant);
+  transition:
+    transform 0.15s ease,
+    color 0.15s ease;
 }
 
 .kpi-value {
@@ -367,6 +388,10 @@ onActivated(() => {
 .info-row--clickable {
   cursor: pointer;
   transition: background-color 0.15s ease;
+}
+
+.info-row--clickable:hover {
+  background: color-mix(in srgb, var(--md-surface-container) 65%, transparent);
 }
 
 .info-row--clickable:active {

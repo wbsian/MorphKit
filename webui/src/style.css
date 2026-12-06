@@ -8,6 +8,7 @@
 :root {
   /* Material Design 3 Tonal Palette — Light (Pixel / KernelSU Cobalt) */
   --md-surface: #f7f9fc;
+  --md-surface-translucent: rgba(247, 249, 252, 0.86);
   --md-surface-container-low: #ffffff;
   --md-surface-container: #edf2f7;
   --md-surface-container-high: #e3eaf2;
@@ -72,6 +73,8 @@
   --el-color-danger: #ba1a1a;
   --el-color-error: #ba1a1a;
   --el-color-info: #546070;
+  --el-border-radius-base: 12px;
+  --el-border-radius-small: 8px;
 
   --content-max-width: 60rem;
   --dialog-max-width: 46rem;
@@ -80,6 +83,7 @@
 .dark {
   /* Material Design 3 Tonal Palette — Dark */
   --md-surface: #101318;
+  --md-surface-translucent: rgba(16, 19, 24, 0.86);
   --md-surface-container-low: #171c24;
   --md-surface-container: #1f2530;
   --md-surface-container-high: #28303e;
@@ -481,8 +485,14 @@ body {
 }
 
 .el-message-box__btns .el-button--primary {
-  background-color: #ba1a1a !important;
-  border-color: #ba1a1a !important;
+  background-color: var(--md-primary) !important;
+  border-color: var(--md-primary) !important;
+  color: var(--md-on-primary) !important;
+}
+
+.delete-confirm-box .el-message-box__btns .el-button--primary {
+  background-color: var(--md-error) !important;
+  border-color: var(--md-error) !important;
   color: #ffffff !important;
 }
 
@@ -598,26 +608,19 @@ div.el-message-box__wrapper > div.el-message-box {
   }
 }
 
-/* 全局触控按压反馈（修复部分按钮点击无视觉反应） */
-button:not(:disabled),
-.filter-chip,
-.brand-chip,
-.bar-btn,
-.bar-icon-btn,
-.row-btn,
-.row-icon-btn,
-.dialog-btn {
-  transition: transform 0.1s ease, filter 0.1s ease, background-color 0.14s ease, opacity 0.14s ease;
+/* 键盘焦点可见性与减少动效无障碍支持 */
+:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
 }
 
-button:not(:disabled):active,
-.filter-chip:active,
-.brand-chip:active,
-.bar-btn:active,
-.bar-icon-btn:active,
-.row-btn:active,
-.row-icon-btn:active,
-.dialog-btn:active {
-  transform: scale(0.96);
-  filter: brightness(0.92);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

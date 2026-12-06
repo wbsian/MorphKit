@@ -28,78 +28,48 @@ pub fn fake_build_fields(
     env: &mut EnvUnowned,
     merged_config: &MergedAppConfig,
 ) -> anyhow::Result<()> {
-    env.with_env(|jenv| -> Result<(), jni::errors::Error> {
-        let build_class = jenv.find_class(jni_str!("android/os/Build"))?;
+    let outcome: anyhow::Result<()> = env
+        .with_env(|jenv| -> Result<anyhow::Result<()>, jni::errors::Error> {
+            let res = (|| -> anyhow::Result<()> {
+                let build_class = jenv
+                    .find_class(jni_str!("android/os/Build"))
+                    .context("Failed to find android/os/Build")?;
 
-        if let Some(manufacturer) = field_str(&merged_config.manufacturer) {
-            set_build_field(jenv, &build_class, jni_str!("MANUFACTURER"), manufacturer)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
+                let required_fields: &[(&JNIStr, &Option<String>)] = &[
+                    (jni_str!("MANUFACTURER"), &merged_config.manufacturer),
+                    (jni_str!("BRAND"), &merged_config.brand),
+                    (jni_str!("MODEL"), &merged_config.model),
+                    (jni_str!("DEVICE"), &merged_config.device),
+                    (jni_str!("PRODUCT"), &merged_config.product),
+                    (jni_str!("HARDWARE"), &merged_config.hardware),
+                    (jni_str!("BOARD"), &merged_config.board),
+                    (jni_str!("FINGERPRINT"), &merged_config.fingerprint),
+                    (jni_str!("ID"), &merged_config.build_id),
+                    (jni_str!("DISPLAY"), &merged_config.display_id),
+                ];
 
-        if let Some(brand) = field_str(&merged_config.brand) {
-            set_build_field(jenv, &build_class, jni_str!("BRAND"), brand)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
+                for &(field_name, raw_value) in required_fields {
+                    if let Some(value) = field_str(raw_value) {
+                        set_build_field(jenv, &build_class, field_name, value)?;
+                    }
+                }
 
-        if let Some(model) = field_str(&merged_config.model) {
-            set_build_field(jenv, &build_class, jni_str!("MODEL"), model)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
+                // SOC_MODEL 在 API 31 (Android 12) 引入，低版本不存在时静默跳过，避免中断后续字段
+                set_optional_build_field(
+                    jenv,
+                    &build_class,
+                    jni_str!("SOC_MODEL"),
+                    field_str(&merged_config.soc_model),
+                )?;
 
-        if let Some(device) = field_str(&merged_config.device) {
-            set_build_field(jenv, &build_class, jni_str!("DEVICE"), device)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
-
-        if let Some(product) = field_str(&merged_config.product) {
-            set_build_field(jenv, &build_class, jni_str!("PRODUCT"), product)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
-
-        // HARDWARE 字段
-        if let Some(hardware) = field_str(&merged_config.hardware) {
-            set_build_field(jenv, &build_class, jni_str!("HARDWARE"), hardware)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
-
-        // BOARD 字段
-        if let Some(board) = field_str(&merged_config.board) {
-            set_build_field(jenv, &build_class, jni_str!("BOARD"), board)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
-
-        // SOC_MODEL 字段（API 29+ 存在；Build.SOC_MODEL 的属性来源是 ro.soc.model）
-        if let Some(soc_model) = field_str(&merged_config.soc_model) {
-            set_build_field(jenv, &build_class, jni_str!("SOC_MODEL"), soc_model)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
-
-        if let Some(fingerprint) = field_str(&merged_config.fingerprint) {
-            set_build_field(jenv, &build_class, jni_str!("FINGERPRINT"), fingerprint)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
-
-        if let Some(build_id) = field_str(&merged_config.build_id) {
-            set_build_field(jenv, &build_class, jni_str!("ID"), build_id)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
-
-        // Build.DISPLAY 的属性来源是 ro.build.display.id（单一属性，无分区副本）
-        if let Some(display_id) = field_str(&merged_config.display_id) {
-            set_build_field(jenv, &build_class, jni_str!("DISPLAY"), display_id)
-                .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-        }
-
-        fake_attestation_fields(jenv, &build_class, merged_config)
-            .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-
-        fake_version_fields(jenv, &build_class, merged_config)
-            .map_err(|_e| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))?;
-
-        Ok(())
-    })
-    .resolve::<jni::errors::ThrowRuntimeExAndDefault>();
-    Ok(())
+                fake_attestation_fields(jenv, &build_class, merged_config)?;
+                fake_version_fields(jenv, &build_class, merged_config)?;
+                Ok(())
+            })();
+            Ok(res)
+        })
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>();
+    outcome
 }
 
 /// 伪装 Android 15+ 的 attestation 身份字段（`Build.*_FOR_ATTESTATION`）。
@@ -117,45 +87,42 @@ fn fake_attestation_fields(
     build_class: &JClass,
     merged_config: &MergedAppConfig,
 ) -> anyhow::Result<()> {
-    set_attestation_field(
-        env,
-        build_class,
-        jni_str!("MANUFACTURER_FOR_ATTESTATION"),
-        field_str(&merged_config.manufacturer),
-    )?;
-    set_attestation_field(
-        env,
-        build_class,
-        jni_str!("BRAND_FOR_ATTESTATION"),
-        field_str(&merged_config.brand),
-    )?;
-    set_attestation_field(
-        env,
-        build_class,
-        jni_str!("DEVICE_FOR_ATTESTATION"),
-        field_str(&merged_config.device),
-    )?;
-    set_attestation_field(
-        env,
-        build_class,
-        jni_str!("MODEL_FOR_ATTESTATION"),
-        field_str(&merged_config.model),
-    )?;
-    set_attestation_field(
-        env,
-        build_class,
-        jni_str!("PRODUCT_FOR_ATTESTATION"),
-        field_str(&merged_config.product).or_else(|| field_str(&merged_config.name)),
-    )?;
+    let fields: &[(&JNIStr, Option<&str>)] = &[
+        (
+            jni_str!("MANUFACTURER_FOR_ATTESTATION"),
+            field_str(&merged_config.manufacturer),
+        ),
+        (
+            jni_str!("BRAND_FOR_ATTESTATION"),
+            field_str(&merged_config.brand),
+        ),
+        (
+            jni_str!("DEVICE_FOR_ATTESTATION"),
+            field_str(&merged_config.device),
+        ),
+        (
+            jni_str!("MODEL_FOR_ATTESTATION"),
+            field_str(&merged_config.model),
+        ),
+        (
+            jni_str!("PRODUCT_FOR_ATTESTATION"),
+            field_str(&merged_config.product).or_else(|| field_str(&merged_config.name)),
+        ),
+    ];
+
+    for &(field_name, value) in fields {
+        set_optional_build_field(env, build_class, field_name, value)?;
+    }
 
     Ok(())
 }
 
-/// 写入「本 ROM 可能不存在」的 attestation 字段：未配置值或字段缺失时只记 debug 日志并跳过。
+/// 写入「本 ROM 可能不存在」的 Build 字段（如 API 31+ `SOC_MODEL`、API 35+ `*_FOR_ATTESTATION`）：
+/// 未配置值或字段缺失时只记 debug 日志并跳过。
 ///
 /// `get_static_field_id` 内部会捕获并清除 `NoSuchFieldError`（jni crate 行为），
 /// 因此探测失败不会给后续 JNI 调用留下挂起异常。
-fn set_attestation_field(
+fn set_optional_build_field(
     env: &mut Env,
     build_class: &JClass,
     field_name: &JNIStr,
@@ -170,7 +137,7 @@ fn set_attestation_field(
         .is_err()
     {
         debug!(
-            "Build.{} absent on this ROM, attestation fake skipped",
+            "Build.{} absent on this ROM, field fake skipped",
             field_name.to_str()
         );
         return Ok(());

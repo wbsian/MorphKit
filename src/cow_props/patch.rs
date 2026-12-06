@@ -20,7 +20,7 @@ pub(super) fn cow_patch_existing(
     key: &str,
     value: &str,
     mappings: &[PropAreaMapping],
-    mut serial_pa: Option<&mut MmapPropArea>,
+    serial_pa: Option<&mut MmapPropArea>,
     backend: Option<&PropBackend>,
 ) -> anyhow::Result<bool> {
     let ckey =
@@ -33,10 +33,12 @@ pub(super) fn cow_patch_existing(
     // 该属性所属的**原始**属性区（prop_ptr 可能已落在私有副本里）。
     let primary_orig = original_area_start(prop_ptr as usize, mappings);
 
-    // ── Phase 1: patch __system_property_find 返回的区（即其私有副本）──
-    let Ok((area_addr, area_size)) = writable_area_for(prop_ptr as usize, mappings, backend) else {
-        return Ok(false);
+    let Some(pa) = serial_pa else {
+        anyhow::bail!("serial area not available");
     };
+
+    // ── Phase 1: patch __system_property_find 返回的区（即其私有副本）──
+    let (area_addr, area_size) = writable_area_for(prop_ptr as usize, mappings, backend)?;
     let mut area = open_area(area_addr, area_size)?;
 
     let data_off = match area.find(key)? {
@@ -56,9 +58,6 @@ pub(super) fn cow_patch_existing(
         pp = prop_ptr as usize
     );
 
-    let pa = serial_pa
-        .as_deref_mut()
-        .ok_or_else(|| anyhow::anyhow!("serial area not available"))?;
     // ksu_props ≥ ddb6ee7：`update()` 原地支持 ≥ PROP_VALUE_MAX 的长值——内部重新
     // 分配 long buffer 并改写 prop_info 的 long offset，prop_info 地址与 trie 布局
     // 不变（旧 buffer 内容保留，并发读者不会读到撕裂值）。
@@ -128,20 +127,18 @@ pub(super) fn cow_patch_existing(
         };
         match cross_area.find(key) {
             Ok(Some(off)) => {
-                if let Some(pa) = serial_pa.as_deref_mut() {
-                    // 同 Phase 1：长值由 update() 原地处理，无需 remove+emplace
-                    let mut need_rebuild = false;
-                    match cross_area.update(off, value, pa, &mut need_rebuild) {
-                        Ok(()) => {
-                            cross_patched += 1;
-                            info!("COW cross-area: '{key}' patched in {p}", p = mapping.path);
-                        }
-                        Err(e) => {
-                            warn!(
-                                "COW cross-area: update '{key}' failed in {p}: {e}",
-                                p = mapping.path
-                            );
-                        }
+                // 同 Phase 1：长值由 update() 原地处理，无需 remove+emplace
+                let mut need_rebuild = false;
+                match cross_area.update(off, value, pa, &mut need_rebuild) {
+                    Ok(()) => {
+                        cross_patched += 1;
+                        info!("COW cross-area: '{key}' patched in {p}", p = mapping.path);
+                    }
+                    Err(e) => {
+                        warn!(
+                            "COW cross-area: update '{key}' failed in {p}: {e}",
+                            p = mapping.path
+                        );
                     }
                 }
             }

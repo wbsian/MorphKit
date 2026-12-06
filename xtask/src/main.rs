@@ -232,8 +232,9 @@ fn check(release: bool, verbose: bool) -> Result<()> {
 }
 
 fn clean() -> Result<()> {
-    let temp_dir = temp_dir(false);
-    let _ = fs::remove_dir_all(&temp_dir);
+    for release in [false, true] {
+        let _ = fs::remove_dir_all(temp_dir(release));
+    }
 
     run_command(Command::new("cargo").arg("clean"), "cargo clean")?;
 
@@ -294,8 +295,13 @@ fn check_module_scripts_lf(module_dir: &Path) -> Result<()> {
             let path = entry?.path();
             if path.is_dir() {
                 collect(&path, out)?;
-            } else if path.extension().and_then(|ext| ext.to_str()) == Some("sh") {
-                out.push(path);
+            } else {
+                let is_sh = path.extension().and_then(|ext| ext.to_str()) == Some("sh");
+                let is_update_binary =
+                    path.file_name().and_then(|name| name.to_str()) == Some("update-binary");
+                if is_sh || is_update_binary {
+                    out.push(path);
+                }
             }
         }
         Ok(())

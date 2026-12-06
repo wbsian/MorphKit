@@ -50,15 +50,15 @@ function asOptionalNumericSetting(value: unknown): NumericSetting | undefined {
   return asOptionalInteger(value)
 }
 
-function normalizePackages(value: unknown): string[] | undefined {
+function normalizeStringList(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) {
     return undefined
   }
 
-  const packages = value.filter(
+  const items = value.filter(
     (item): item is string => typeof item === 'string' && item.trim().length > 0
   )
-  return packages.length > 0 ? packages : undefined
+  return items.length > 0 ? items : undefined
 }
 
 function normalizeCustomProps(value: unknown): CustomProps | undefined {
@@ -147,6 +147,11 @@ function normalizeDeviceInfoFields(source: UnknownRecord): Partial<DeviceInfo> {
     normalized.force_denylist_unmount = forceDenylistUnmount
   }
 
+  const hideMaps = normalizeStringList(source.hide_maps)
+  if (hideMaps !== undefined) {
+    normalized.hide_maps = hideMaps
+  }
+
   const companionResetprop = asOptionalBoolean(source.companion_resetprop)
   if (companionResetprop !== undefined) {
     normalized.companion_resetprop = companionResetprop
@@ -161,7 +166,7 @@ export function sanitizeTemplate(input: unknown): Template {
     ...normalizeDeviceInfoFields(source),
   }
 
-  const packages = normalizePackages(source.packages)
+  const packages = normalizeStringList(source.packages)
   if (packages !== undefined) {
     normalized.packages = packages
   }
@@ -195,6 +200,11 @@ export function sanitizeConfigForSave(input: Config): Config {
 
   if (input.default_force_denylist_unmount === true) {
     normalized.default_force_denylist_unmount = true
+  }
+
+  const defaultHideMaps = normalizeStringList(input.default_hide_maps)
+  if (defaultHideMaps !== undefined) {
+    normalized.default_hide_maps = defaultHideMaps
   }
 
   if (input.debug === true) {

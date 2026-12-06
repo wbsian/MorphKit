@@ -144,6 +144,13 @@ impl MergedAppConfig {
             .as_deref()
             .and_then(FingerprintParts::parse);
 
+        // 显式 name 先同步到 product，避免下方指纹补全用 fingerprint 的 product 段覆写用户显式设置的 name
+        if !has_profile_value(&self.product)
+            && let Some(name) = self.name.as_ref().filter(|value| !value.is_empty())
+        {
+            self.product = Some(name.clone());
+        }
+
         if let Some(parts) = &parsed {
             fill_profile_default(&mut self.brand, parts.brand.clone());
             fill_profile_default(&mut self.product, parts.product.clone());
@@ -158,18 +165,17 @@ impl MergedAppConfig {
         // Build.PRODUCT 的属性来源是 ro.product.name，而本项目的 product 与
         // name 语义相同（产品代号）。两者必须同步，否则 JNI 字段与系统属性
         // 会分别显示新旧值。
-        if !has_profile_value(&self.product)
-            && let Some(name) = self.name.as_ref().filter(|value| !value.is_empty())
-        {
-            self.product = Some(name.clone());
-        }
         if !has_profile_value(&self.name)
             && let Some(product) = self.product.as_ref().filter(|value| !value.is_empty())
         {
             self.name = Some(product.clone());
         }
+        // 不把 "__DELETE__" 传播到 device，避免仅删除 product/name 时误删整个 ro.product.device 族
         if !has_profile_value(&self.device)
-            && let Some(product) = self.product.as_ref().filter(|value| !value.is_empty())
+            && let Some(product) = self
+                .product
+                .as_ref()
+                .filter(|value| !value.is_empty() && value.as_str() != "__DELETE__")
         {
             self.device = Some(product.clone());
         }

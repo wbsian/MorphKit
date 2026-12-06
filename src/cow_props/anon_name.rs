@@ -101,15 +101,28 @@ fn anon_name_ptr() -> *const u8 {
     np as *const u8
 }
 
-/// 核对 `/proc/self/maps` 里该 VMA 的名字是否等于 `want`。
+/// 核对 `/proc/self/maps` 里包含 `ptr` 的 VMA 名字是否等于 `want`。
+/// 按区间 `[vma_start, vma_end)` 匹配而非前缀匹配，避免内核 `vma_merge` 合并相邻同权限
+/// `linker_alloc` VMA 后起始地址前移导致误判。
 pub(super) fn anon_vma_name_is(ptr: *const libc::c_void, want: &str) -> bool {
-    let start = ptr as usize;
+    let addr = ptr as usize;
     let Ok(maps) = std::fs::read_to_string("/proc/self/maps") else {
         return false;
     };
-    let prefix = format!("{start:x}-");
     for line in maps.lines() {
-        if !line.starts_with(&prefix) {
+        let Some(range) = line.split_whitespace().next() else {
+            continue;
+        };
+        let Some((start_s, end_s)) = range.split_once('-') else {
+            continue;
+        };
+        let (Ok(vma_start), Ok(vma_end)) = (
+            usize::from_str_radix(start_s, 16),
+            usize::from_str_radix(end_s, 16),
+        ) else {
+            continue;
+        };
+        if addr < vma_start || addr >= vma_end {
             continue;
         }
         if let Some(pos) = line.rfind("[anon:") {

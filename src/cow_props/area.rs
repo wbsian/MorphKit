@@ -43,11 +43,42 @@ thread_local! {
 /// 校验失败时会 drop 掉 `MmapMut`（即 munmap 掉这块映射，而它并不归我们所有）。
 /// 现有调用点只传真实属性区与自身副本，`properties_serial` 同样是合法的 prop_area；
 /// `property_info` 不是，但它被 `is_build_area` / `context_area_path` 过滤在外。
+/// AOSP `prop_area` 头部校验常量，用于在把外部映射交给 `MmapPropArea::new` 前预检，
+/// 避免 `MmapPropArea::new` 返回 `Err` 时 drop `MmapMut` 误 `munmap` bionic 的映射。
+const PROP_AREA_HEADER_SIZE: usize = 128;
+const PROP_AREA_MAGIC: u32 = 0x504f_5250;
+const PROP_AREA_VERSION: u32 = 0xfc6e_d0ab;
+
+fn validate_prop_area_header(addr: usize, size: usize) -> anyhow::Result<()> {
+    if addr == 0 || size < PROP_AREA_HEADER_SIZE {
+        anyhow::bail!("invalid prop_area range: addr={addr:#x} size={size:#x}");
+    }
+    let ptr = addr as *const u32;
+    let (bytes_used, magic, version) = unsafe {
+        (
+            ptr.read_unaligned() as usize,
+            ptr.add(2).read_unaligned(),
+            ptr.add(3).read_unaligned(),
+        )
+    };
+    if magic != PROP_AREA_MAGIC || version != PROP_AREA_VERSION {
+        anyhow::bail!(
+            "not a valid prop_area @{addr:#x}: magic={magic:#x} version={version:#x}"
+        );
+    }
+    if bytes_used > size - PROP_AREA_HEADER_SIZE {
+        anyhow::bail!("corrupted prop_area bytes_used={bytes_used:#x} > data_size");
+    }
+    Ok(())
+}
+
 pub(super) fn open_area(
     addr: usize,
     size: usize,
 ) -> anyhow::Result<std::mem::ManuallyDrop<MmapPropArea>> {
     use memmap2::MmapMut;
+
+    validate_prop_area_header(addr, size)?;
 
     let mmap_mut =
         unsafe { std::mem::transmute::<(*mut u8, usize), MmapMut>((addr as *mut u8, size)) };
@@ -188,7 +219,9 @@ pub(super) fn seal_area_clones() {
             let _ = unsafe { libc::mprotect(addr, size, libc::PROT_READ) };
             let named_ro = anon_vma_name_is(addr, CLONE_ANON_NAME.to_str().unwrap_or(""));
             info!("seal clone @{addr:p} size={size:#x} named_rw={named_rw} named_ro={named_ro}");
-            if !named_ro {
+            // 仅在 RW 时命名成功、mprotect(RO) 后掉名的内核上才退回 RW 补名；
+            // 若内核本身不支持命名（named_rw == false），保持只读无名，不再绕过探针调 set_anon_name。
+            if named_rw && !named_ro {
                 let _ = unsafe { libc::mprotect(addr, size, libc::PROT_READ | libc::PROT_WRITE) };
                 set_anon_name(addr, size);
                 let named_rw2 = anon_vma_name_is(addr, CLONE_ANON_NAME.to_str().unwrap_or(""));

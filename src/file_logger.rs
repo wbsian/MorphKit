@@ -3,7 +3,7 @@
 // Device Faker: https://github.com/Seyud/device_faker
 
 use std::{
-    fs::{File, OpenOptions},
+    fs::OpenOptions,
     io::Write,
     sync::{Mutex, Once},
 };
@@ -13,8 +13,9 @@ use log::{LevelFilter, Log, Metadata, Record};
 use crate::constants::{LOG_DIR, LOG_PATH};
 
 enum LoggerInner {
-    /// 能直接写文件（如 companion 进程），直接追加。
-    File(File),
+    /// 能直接写文件（如 companion 进程）：按需追加写入，避免文件被清空/删除后继续写入已 unlink 的 inode，
+    /// 且在 `debug = false`（LevelFilter::Off）时不会提前创建空日志文件。
+    DirectFile,
     /// 不能直接写文件（如 Zygisk 进程），先缓冲，再通过 companion flush。
     Buffer(Vec<String>),
 }
@@ -39,9 +40,11 @@ impl Log for AdaptiveLogger {
 
         if let Ok(mut inner) = LOGGER.lock() {
             match &mut *inner {
-                LoggerInner::File(file) => {
-                    let _ = writeln!(file, "{line}");
-                    let _ = file.flush();
+                LoggerInner::DirectFile => {
+                    if let Ok(mut file) = open_log_file() {
+                        let _ = writeln!(file, "{line}");
+                        let _ = file.flush();
+                    }
                 }
                 LoggerInner::Buffer(buf) => {
                     buf.push(line);
@@ -56,19 +59,16 @@ impl Log for AdaptiveLogger {
 static ADAPTIVE_LOGGER: AdaptiveLogger = AdaptiveLogger;
 static INIT_ONCE: Once = Once::new();
 
-/// 初始化日志，尝试直接落盘。
-/// 仅 companion 进程（有 root 权限）使用。
+/// 初始化日志，按需直接落盘。
+/// 仅 companion 进程（有 root 权限）使用；默认 Off，待读取 `config.toml` 的 `debug` 开关后再同步级别。
 pub fn init() {
     INIT_ONCE.call_once(|| {
-        let file = open_log_file();
-        if let Ok(file) = file
-            && let Ok(mut inner) = LOGGER.lock()
-        {
-            *inner = LoggerInner::File(file);
+        if let Ok(mut inner) = LOGGER.lock() {
+            *inner = LoggerInner::DirectFile;
         }
 
         let _ = log::set_logger(&ADAPTIVE_LOGGER);
-        log::set_max_level(LevelFilter::Debug);
+        log::set_max_level(LevelFilter::Off);
     });
 }
 

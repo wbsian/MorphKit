@@ -44,10 +44,18 @@ use self::{
     apply::apply_resetprop_session,
     logfile::write_log_lines,
     props::restore_properties,
-    protocol::{ResetpropSessionRequest, read_companion_request, write_companion_response},
+    protocol::{
+        IPC_TIMEOUT, MAX_IPC_PAYLOAD, ResetpropSessionRequest, read_companion_request,
+        write_companion_response,
+    },
 };
 
 pub use self::protocol::{CompanionRequest, CompanionResponse, SpecRequest, WriteLogRequest};
+
+/// 供 `spec::maybe_render` 在加载/重渲染配置时同步 companion 侧日志级别。
+pub(crate) fn sync_log_level_from_config(debug: bool) {
+    logfile::sync_log_level(debug);
+}
 
 pub fn spoof_system_props_via_companion(
     api: &mut ZygiskApi<V4>,
@@ -93,6 +101,8 @@ pub fn send_companion_command(
     let payload = serde_json::to_vec(request)?;
     let response = api
         .with_companion(|stream| -> anyhow::Result<CompanionResponse> {
+            let _ = stream.set_read_timeout(Some(IPC_TIMEOUT));
+            let _ = stream.set_write_timeout(Some(IPC_TIMEOUT));
             stream.write_all(&(payload.len() as u32).to_le_bytes())?;
             stream.write_all(&payload)?;
             stream.flush()?;
@@ -100,6 +110,9 @@ pub fn send_companion_command(
             let mut len_buf = [0u8; 4];
             stream.read_exact(&mut len_buf)?;
             let resp_len = u32::from_le_bytes(len_buf) as usize;
+            if resp_len == 0 || resp_len > MAX_IPC_PAYLOAD {
+                anyhow::bail!("invalid companion response length: {resp_len}");
+            }
             let mut resp_buf = vec![0u8; resp_len];
             stream.read_exact(&mut resp_buf)?;
 
@@ -112,6 +125,9 @@ pub fn send_companion_command(
 }
 
 pub fn handle_companion_request(stream: &mut UnixStream) {
+    let _ = stream.set_read_timeout(Some(IPC_TIMEOUT));
+    let _ = stream.set_write_timeout(Some(IPC_TIMEOUT));
+
     // companion 进程不会调用 ZygiskModule::on_load，因此需要自行初始化日志。
     #[cfg(target_os = "android")]
     crate::file_logger::init();

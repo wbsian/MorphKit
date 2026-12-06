@@ -35,6 +35,7 @@ struct Region {
     start: usize,
     end: usize,
     offset: u64,
+    readable: bool,
     writable: bool,
     exec: bool,
     /// `major:minor`，与 `inode` 一起标识映射来源的文件
@@ -60,7 +61,7 @@ impl Maps {
         Self { regions }
     }
 
-    /// `[addr, addr+len)` 是否完整落在某个映射内。
+    /// `[addr, addr+len)` 是否完整落在某个可读映射内（排除 `---p` 保护页与 XOM）。
     fn readable(&self, addr: usize, len: usize) -> bool {
         if addr == 0 {
             return false;
@@ -68,7 +69,22 @@ impl Maps {
         let Some(end) = addr.checked_add(len) else {
             return false;
         };
-        self.regions.iter().any(|r| addr >= r.start && end <= r.end)
+        self.regions
+            .iter()
+            .any(|r| r.readable && addr >= r.start && end <= r.end)
+    }
+
+    /// `[addr, addr+len)` 是否完整落在某个可读写映射内。
+    fn writable(&self, addr: usize, len: usize) -> bool {
+        if addr == 0 {
+            return false;
+        }
+        let Some(end) = addr.checked_add(len) else {
+            return false;
+        };
+        self.regions
+            .iter()
+            .any(|r| r.readable && r.writable && addr >= r.start && end <= r.end)
     }
 
     fn region_of(&self, addr: usize) -> Option<&Region> {
@@ -102,6 +118,7 @@ impl Region {
             start: usize::from_str_radix(start_s, 16).ok()?,
             end: usize::from_str_radix(end_s, 16).ok()?,
             offset: u64::from_str_radix(offset, 16).ok()?,
+            readable: perms.as_bytes().first() == Some(&b'r'),
             writable: perms.as_bytes().get(1) == Some(&b'w'),
             exec: perms.as_bytes().get(2) == Some(&b'x'),
             dev: dev.to_string(),
@@ -312,6 +329,19 @@ impl PropBackend {
         n
     }
 
+    /// 把所有 `prop_area_ == addr` 的节点清空为 0（用于 `hide_maps` 卸载前解除悬空指针）。
+    pub fn clear_area(&self, addr: usize) -> usize {
+        let mut n = 0;
+        for i in 0..self.count {
+            let slot = self.contexts + i * self.stride + self.pa_off;
+            if (unsafe { read_u64(slot) }) as usize == addr {
+                unsafe { write_u64(slot, 0) };
+                n += 1;
+            }
+        }
+        n
+    }
+
     /// context 节点总数（`num_contexts_`）。
     pub fn node_count(&self) -> usize {
         self.count
@@ -393,7 +423,7 @@ fn find_backend(wrapper: usize, singleton: usize, maps: &Maps) -> (usize, &'stat
     {
         let inited = maps.readable(singleton + inited_off, 1)
             && unsafe { read_u8(singleton + inited_off) } == 1;
-        if inited {
+        if inited && maps.readable(singleton + backend_off, 8) {
             let backend = unsafe { read_u64(singleton + backend_off) } as usize;
             if maps.readable(backend, 16) {
                 return (backend, "decoded from SystemProperties::Find");
@@ -522,11 +552,15 @@ fn find_context_array(
             continue;
         }
         for &stride in STRIDE_CANDIDATES {
-            let span = (count - 1) * stride + 8;
-            if !maps.readable(base, span) {
+            let Some(span) = count.checked_mul(stride) else {
+                continue;
+            };
+            // ContextNode 数组后续会被写回 prop_area_ / context_，且需完整覆盖 count * stride
+            if !maps.writable(base, span) {
                 continue;
             }
-            for pa_off in (0..stride).step_by(8) {
+            // pa_off 必须 >= 8，保证 context_slot(pa_off - 8) 不与 prop_area_ 重叠
+            for pa_off in (8..stride).step_by(8) {
                 tried += 1;
                 if validate_context_array(base, count, stride, pa_off, area_starts, probe) {
                     // 取字段偏移最小者：同一个对象里更靠前的就是活跃的那个

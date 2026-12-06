@@ -20,7 +20,7 @@
       data-app-search
     >
       <template #prefix>
-        <el-icon><Search /></el-icon>
+        <Search :size="15" class="search-prefix-icon" />
       </template>
     </el-input>
   </div>
@@ -40,7 +40,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Search } from '@element-plus/icons-vue'
+import { Search } from '@lucide/vue'
 import { useI18n } from '../../utils/i18n'
 
 type FilterType = 'all' | 'configured'
@@ -141,15 +141,19 @@ const toggleSystemApps = () => emit('update:showSystemApps', !props.showSystemAp
   max-width: 100%;
 }
 
+.search-prefix-icon {
+  color: var(--md-on-surface-variant);
+}
+
 .filter-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.25rem;
   padding: 0.25rem;
   margin-bottom: 0.625rem;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 0.875rem;
   max-width: 32rem;
 }
 
@@ -157,13 +161,15 @@ const toggleSystemApps = () => emit('update:showSystemApps', !props.showSystemAp
   padding: 0.5rem 0.75rem;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 0.55rem;
+  border-radius: 0.625rem;
   color: var(--text-secondary);
   font-size: 0.875rem;
   font-weight: 500;
+  cursor: pointer;
   transition:
     background-color 0.15s ease,
-    color 0.15s ease;
+    color 0.15s ease,
+    transform 0.12s ease;
   white-space: nowrap;
   text-align: center;
   -webkit-tap-highlight-color: transparent;
@@ -172,8 +178,7 @@ const toggleSystemApps = () => emit('update:showSystemApps', !props.showSystemAp
 }
 
 .filter-tab:active {
-  transform: scale(0.95);
-  opacity: 0.8;
+  transform: scale(0.97);
 }
 
 .filter-tab.active {

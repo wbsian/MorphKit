@@ -258,7 +258,7 @@ const allApps = computed<AppListItem[]>(() => {
     const existingIdx = normalizedIndex.get(normalized)
     const existingApp = existingIdx !== undefined ? result[existingIdx] : undefined
     const resolvedInfo = getResolvedPackageInfo(app.packageName)
-    const installed = isInstalledPackage(app.packageName)
+    const installed = isInstalledPackage(app.packageName) || Boolean(resolvedInfo?.installed)
     const displayName = packageDisplayName(app.packageName)
 
     const entry: AppListItem = {

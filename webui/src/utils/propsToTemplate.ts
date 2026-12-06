@@ -271,8 +271,8 @@ function tomlString(value: string): string {
   if (!hasControl && !value.includes("'")) {
     return `'${value}'`
   }
-  if (!hasControl) {
-    return `"""${value.replace(/\\/g, '\\\\').replace(/"""/g, '\\"""')}"""`
+  if (!hasControl && !value.includes('"""') && !value.endsWith('"')) {
+    return `"""${value.replace(/\\/g, '\\\\')}"""`
   }
   return `"${escapeBasicString(value)}"`
 }

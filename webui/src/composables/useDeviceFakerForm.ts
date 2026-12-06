@@ -131,9 +131,11 @@ export function formDataToTemplate(formData: DeviceFakerFormData, base?: Templat
     delete template.security_patch
   }
 
-  if (formData.sdk_int) {
+  if (formData.sdk_int === '__DELETE__') {
+    template.sdk_int = '__DELETE__'
+  } else if (formData.sdk_int) {
     const sdkInt = Number(formData.sdk_int)
-    if (!isNaN(sdkInt)) {
+    if (Number.isInteger(sdkInt) && sdkInt >= 0) {
       template.sdk_int = sdkInt
     } else {
       delete template.sdk_int
@@ -217,7 +219,7 @@ export function templateToFormData(template: Template): DeviceFakerFormData {
     characteristics: template.characteristics || '',
     force_denylist_unmount: template.force_denylist_unmount,
     companion_resetprop: template.companion_resetprop,
-    packages: template.packages || [],
+    packages: [...(template.packages || [])],
     customProps: customPropsToEntries(template.custom_props),
   }
 }
@@ -269,7 +271,12 @@ export function formDataToAppConfig(formData: DeviceFakerFormData, packageName: 
     incremental: formData.incremental,
     security_patch: formData.security_patch,
     android_version: formData.android_version,
-    sdk_int: formData.sdk_int ? Number(formData.sdk_int) : undefined,
+    sdk_int:
+      formData.sdk_int === '__DELETE__'
+        ? '__DELETE__'
+        : formData.sdk_int && Number.isInteger(Number(formData.sdk_int))
+          ? Number(formData.sdk_int)
+          : undefined,
     dpi:
       formData.dpi &&
       Number.isInteger(Number(formData.dpi)) &&

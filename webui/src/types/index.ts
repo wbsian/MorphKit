@@ -42,6 +42,7 @@ export interface DeviceInfo {
   dpi?: number
   custom_props?: CustomProps
   force_denylist_unmount?: boolean
+  hide_maps?: string[]
   companion_resetprop?: boolean
 }
 
@@ -127,6 +128,7 @@ export interface OnlineTemplateCacheEntry<T> {
 // 配置文件接口
 export interface Config {
   default_force_denylist_unmount?: boolean
+  default_hide_maps?: string[]
   debug?: boolean
   templates?: Record<string, Template>
   apps?: AppConfig[]

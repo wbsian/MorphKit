@@ -40,14 +40,23 @@ pub(super) fn restore_properties(request: RestoreRequest) -> anyhow::Result<()> 
         return Ok(());
     }
 
+    let mut first_err: Option<anyhow::Error> = None;
     for (key, value) in &request.props {
-        apply_resetprop(key, value)?;
+        if let Err(e) = apply_resetprop(key, value) {
+            warn!("restore_properties: failed to restore '{key}': {e}");
+            if first_err.is_none() {
+                first_err = Some(e);
+            }
+        }
     }
 
     // Rebuild after restoring originals to reclaim any holes.
     rebuild_all_contexts(request.props.keys());
 
-    Ok(())
+    match first_err {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
 }
 
 /// 属性在真机是否存在。返回 `None` = 无法判定（bionic 符号加载失败），调用方保守放行。
@@ -139,37 +148,68 @@ pub(super) fn apply_props_batch(
     props: &HashMap<String, String>,
     delete_props: &[String],
 ) -> anyhow::Result<()> {
+    let mut first_err: Option<anyhow::Error> = None;
+    let mut touched = false;
+
     for (key, value) in props {
-        apply_resetprop(key, value)?;
+        match apply_resetprop(key, value) {
+            Ok(()) => touched = true,
+            Err(e) => {
+                warn!("apply_props_batch: failed to set '{key}': {e}");
+                if first_err.is_none() {
+                    first_err = Some(e);
+                }
+            }
+        }
     }
 
     for key in delete_props {
-        resetprop_delete(key)?;
+        match resetprop_delete(key) {
+            Ok(()) => touched = true,
+            Err(e) => {
+                warn!("apply_props_batch: failed to delete '{key}': {e}");
+                if first_err.is_none() {
+                    first_err = Some(e);
+                }
+            }
+        }
     }
 
-    rebuild_all_contexts(props.keys().chain(delete_props.iter()));
+    if touched {
+        rebuild_all_contexts(props.keys().chain(delete_props.iter()));
+    }
 
-    Ok(())
+    match first_err {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
 }
 
 pub(super) fn restore_props_batch(
     backups: &HashMap<String, String>,
     absent_props: &HashSet<String>,
 ) -> anyhow::Result<()> {
+    let mut first_err: Option<anyhow::Error> = None;
+
     for (key, value) in backups {
         if absent_props.contains(key) {
             // 备份时该 key 不存在 ⇒ 恢复"不存在"，而不是写成空值属性。
-            // delete 一个本就不存在的 key 是幂等空操作，失败也不影响其它 key。
             if let Err(e) = resetprop_delete(key) {
                 warn!("restore: delete of originally-absent '{key}' failed: {e}");
             }
-        } else {
-            apply_resetprop(key, value)?;
+        } else if let Err(e) = apply_resetprop(key, value) {
+            warn!("restore: failed to restore '{key}': {e}");
+            if first_err.is_none() {
+                first_err = Some(e);
+            }
         }
     }
 
     // Rebuild using all backup keys to find the contexts.
     rebuild_all_contexts(backups.keys());
 
-    Ok(())
+    match first_err {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
 }
