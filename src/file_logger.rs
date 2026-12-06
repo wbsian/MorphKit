@@ -3,7 +3,7 @@
 // Device Faker: https://github.com/Seyud/device_faker
 
 use std::{
-    fs::OpenOptions,
+    fs::{File, OpenOptions},
     io::Write,
     sync::{Mutex, Once},
 };

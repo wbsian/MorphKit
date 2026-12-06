@@ -28,8 +28,8 @@ pub fn fake_build_fields(
     env: &mut EnvUnowned,
     merged_config: &MergedAppConfig,
 ) -> anyhow::Result<()> {
-    let outcome: anyhow::Result<()> = env
-        .with_env(|jenv| -> Result<anyhow::Result<()>, jni::errors::Error> {
+    let err: Option<anyhow::Error> = env
+        .with_env(|jenv| -> Result<Option<anyhow::Error>, jni::errors::Error> {
             let res = (|| -> anyhow::Result<()> {
                 let build_class = jenv
                     .find_class(jni_str!("android/os/Build"))
@@ -66,10 +66,13 @@ pub fn fake_build_fields(
                 fake_version_fields(jenv, &build_class, merged_config)?;
                 Ok(())
             })();
-            Ok(res)
+            Ok(res.err())
         })
         .resolve::<jni::errors::ThrowRuntimeExAndDefault>();
-    outcome
+    match err {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
 }
 
 /// 伪装 Android 15+ 的 attestation 身份字段（`Build.*_FOR_ATTESTATION`）。
