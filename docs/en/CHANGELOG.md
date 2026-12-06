@@ -1,5 +1,23 @@
 # 📝 Changelog
 
+## ⬆️[MorphKit v1.1.0] - 2026-12-07
+
+### 🐛 Core & Companion Fixes
+- 🛡️ Fixed `PropBackend` memory scanning ignoring the read permission bit and `pa_off` bounds check (`SIGSEGV` risk)
+- 🧠 Fixed COW `open_area` header validation, reclaimed temporary anonymous `serial_pa` mapping, fixed `seal_area_clones` fallback on kernels without anon VMA naming, and handled Linux `vma_merge` in `anon_vma_name_is`
+- 🙈 Fixed `hide_maps` to clear `ContextNode::prop_area_` before `munmap` and match only the path column
+- 📱 Probed `Build.SOC_MODEL` on API < 31 so Android 10/11 no longer aborts remaining `Build` overrides
+- 👥 Normalized `uid % 100000` in `fg_observer` to fix multi-user / Dual-App foreground detection and added Android 10 `IUidObserver` fallback
+- 🔄 Refactored Companion to a multi-package `SessionTable` with multi-PID tracking, clean-baseline activation sampling, mutex-protected `SESSION_WAKE_FD`, IPC size caps/timeouts, and removed global `waitpid(-1)`
+- ⚙️ Fixed hot-reload spec clearing on config deletion, prevented `"__DELETE__"` from leaking into `device`, and deferred companion log file creation until `debug = true`
+
+### 🎨 WebUI & Packaging
+- 💾 Preserved `hide_maps`, `default_hide_maps`, and `sdk_int = "__DELETE__"` on WebUI save
+- 🧩 Fixed cancelled template edits mutating store state, `pkg@0` deleting bare fallback keys, online template timeout/cache invalidation, overwrite merge remnants, and configured system app status badges
+- 🧹 Pruned 9 unused/redundant WebUI dependencies (`simple-icons`, `@chenglou/pretext`, `@element-plus/icons-vue`, `@emnapi/*`, etc.)
+- ✨ Polished Material 3 cobalt UI: frosted sticky header & floating capsule bottom bar, M3 tonal status badges, unified corner radii, and keyboard focus / reduced-motion support
+- 📦 Fixed `customize.sh` `chooseport()` volume-key detection and packaging script LF / `.so` checks
+
 ## ⬆️[v1.6.0 → v1.7.0] - 2026-11-09
 
 ### 🆕 New Features

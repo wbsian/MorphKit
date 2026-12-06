@@ -22,32 +22,34 @@
 
 ## 核心特性
 
-- **按应用精准隔离**：按包名（支持 `@userId` 多用户/分身维度）单独配置设备身份，未命中的应用直接跳过并卸载模块，零侵入
+- **按应用精准隔离**：按包名（支持 `@userId` 多用户 / 应用分身维度）单独配置设备身份，未命中的应用直接跳过并卸载模块，零侵入
 - **统一执行流，无需选模式**：自动协同调度 JNI `Build` 字段覆写、COW 进程私有属性区伪造、Companion `resetprop` 与动态 DPI
-- **COW 匿名属性引擎**：在目标进程私有匿名副本中改写系统属性，写入完成即卸载模块，不留 `rw-p` 映射指纹、零驻留、不生成本机不存在的幽灵属性
-- **多模板与默认空白配置**：不预置无关应用或游戏包名，支持模板批量绑定多包名、按配置文件书写顺序确定命中优先级，修改配置后仅需重启目标 App 即刻生效
-- **Material 3 原生 WebUI**：采用钴蓝色调 Material Design 3 界面，原生接入 KernelSU `pm`/`io` 接口（包枚举与读写零 shell fork），适配 KernelSU / SukiSU / APatch
+- **COW 匿名属性引擎**：在目标进程私有匿名副本中改写系统属性，写入完成即卸载模块并回收临时缓冲，不留 `rw-p` 映射指纹、零驻留、不生成本机不存在的幽灵属性
+- **多包并发与多进程会话门控**：Companion 按包独立维护会话表与多进程生命周期（后台冷启动不抢占前台伪装、辅助进程退出不误撤主进程），完整兼容 Android 10–17 与多用户分身前台识别
+- **多模板与默认空白配置**：不预置无关应用或游戏包名，支持模板批量绑定多包名、按配置文件书写顺序确定命中优先级，修改或删除配置后实时热重载，重启目标 App 即刻生效
+- **Material 3 原生 WebUI**：钴蓝色调 Material Design 3 界面，半透明磨砂顶/底栏与 Tonal 色阶卡片，原生接入 KernelSU `pm`/`io` 接口（零 shell fork），完整保留 `hide_maps`、`sdk_int = "__DELETE__"` 等高级配置
 
 ## 引擎层级与伪装能力
 
 | 层级 | 实现机制 | 作用范围与说明 |
 | :--- | :--- | :--- |
-| **Java / JNI 层** | `android.os.Build` 字段覆写 | 覆写 `MANUFACTURER`、`BRAND`、`MODEL`、`DEVICE`、`PRODUCT`、`HARDWARE`、`BOARD`、`SOC_MODEL`、`FINGERPRINT`、`ID`、`DISPLAY` 等 |
-| **Native 属性层** | 进程私有 COW `prop_area` 副本 | 覆盖 `ro.*` 系统属性（含 app 域不可读属性区），支持 `custom_props` 自定义键值与 `__DELETE__` 删除指令 |
-| **Companion 协同** | 前台 TOP 门控 + `resetprop` | 支持需要系统级属性配合的场景与安全恢复机制，适配 Android 10–17（多窗口/小窗下不误判） |
-| **显示参数** | 动态 DPI | 支持按应用独立指定屏幕密度，切出应用自动恢复 |
+| **Java / JNI 层** | `android.os.Build` 字段覆写 | 覆写 `MANUFACTURER`、`BRAND`、`MODEL`、`DEVICE`、`PRODUCT`、`HARDWARE`、`BOARD`、`SOC_MODEL`（API 31+ 按需探测）、`FINGERPRINT`、`ID`、`DISPLAY` 与 `*_FOR_ATTESTATION` 等 |
+| **Native 属性层** | 进程私有 COW `prop_area` 副本 | 覆盖 `ro.*` 系统属性（含 app 域不可读属性区进程内合成），支持 `custom_props` 自定义键值、`hide_maps` 映射清理与 `__DELETE__` 删除指令 |
+| **Companion 协同** | 前台 TOP 门控 + `resetprop` | 支持多包会话管理、干净基线采样与自动恢复，适配 Android 10–17（含多窗口 / 小窗与多用户分身） |
+| **显示参数** | 动态 DPI | 支持按应用独立指定屏幕密度（120–640），切出应用自动恢复原始设置 |
 | **多用户隔离** | `pkg@userId` 精确匹配 | 独立区分主空间（`@0`）与工作资料 / 应用分身（如 `@999`） |
 
 ## WebUI 功能一览
 
-- **模板管理**：新建、编辑、删除与导入导出机型模板；内置在线模板库，支持按机型/描述检索、预览完整参数并一键导入；自动检测多模板重复包名冲突
-- **应用管理**：展示已安装应用（含多用户分身）与当前生效范围；支持直接绑定模板、单应用独立覆写字段及一键清理目标应用本地数据
+- **状态概览**：展示模块版本、构建标识、核心能力标签及已伪装应用 / 模板统计，点击卡片直达对应管理页
+- **模板管理**：新建、编辑、删除与 TOML 导入导出机型模板；内置在线模板库（支持按机型 / 描述检索、多源自动故障转移与单文件 SHA 精准缓存、一键覆盖导入）；自动检测多模板重复包名冲突
+- **应用管理**：展示已安装应用（含系统应用与多用户分身）及当前生效范围；支持绑定模板、单应用独立覆写字段与一键清理目标应用本地数据
 - **模块设置**：深浅色主题与多语言切换、纯前端旧模块 ZIP / `system.prop` 模板转换、调试日志开关与一键重置配置
 
 ## 安装与使用
 
-1. 前往本仓库 [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) 页面下载最新的 `MorphKit-*-release.zip` 安装包（开发中的构建产物也可在 [Actions](https://github.com/wbsian/MorphKit/actions/workflows/build.yml) 获取）。
-2. 在 **KernelSU / SukiSU / APatch / Magisk（需开启 Zygisk / ZygiskNext / ReZygisk）** 中刷入模块压缩包并重启设备。
+1. 前往本仓库 [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) 页面下载最新版本的 `MorphKit-v1.1.0-release.zip`（开发构建也可在 [Actions](https://github.com/wbsian/MorphKit/actions/workflows/build.yml) 获取）。
+2. 在 **KernelSU / SukiSU / APatch / Magisk（需开启 ZygiskNext / ReZygisk）** 中刷入模块压缩包并重启设备。
 3. 在管理器中打开 **MorphKit WebUI**：
    - 在 **模板** 页从在线库导入或新建机型模板；
    - 在 **应用** 页选择目标 App，绑定模板或自定义字段。
@@ -56,7 +58,7 @@
 ## 配置速览
 
 - **配置文件路径**：`/data/adb/morph_kit/config/config.toml`（TOML 格式，应用启动时热加载）
-- **调试日志路径**：`/data/adb/morph_kit/logs/morph_kit.log`（仅在 `debug = true` 时输出 Info 日志，日常建议保持关闭）
+- **调试日志路径**：`/data/adb/morph_kit/logs/morph_kit.log`（仅在 `debug = true` 时按需创建与写入，日常建议保持关闭）
 - **匹配优先级**：`[[apps]] 直接配置 > 模板 packages 列表（按书写顺序） > 全局默认值`
 
 ```toml

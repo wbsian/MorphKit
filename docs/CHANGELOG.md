@@ -1,5 +1,23 @@
 # 📝更新日志
 
+## ⬆️[MorphKit v1.1.0] - 2026-12-07
+
+### 🐛 核心与 Companion 修复
+- 🛡️ 修复 `PropBackend` 内存扫描未校验读权限与 `pa_off` 越界读导致的 `SIGSEGV` 风险
+- 🧠 修复 COW `open_area` 头部未预检可能误 `munmap` bionic 属性区、临时 `serial_pa` 泄漏 `rw-p` 区域、`seal_area_clones` 反向退回 `rw-p` 及 `anon_vma_name_is` 遇 `vma_merge` 误判
+- 🙈 修复 `hide_maps` 卸载前未清零 `ContextNode::prop_area_` 与整行匹配误伤问题
+- 📱 修复 Android 10/11（API < 31）伪装 `soc_model` 触发 `NoSuchFieldError` 中断后续 `Build` 字段的问题
+- 👥 修复多用户 / 应用分身（`@userId`）前台 UID 识别失效与 Android 10 `IUidObserver` ABI 兼容问题
+- 🔄 重构 Companion 会话为多包 `SessionTable` + 多进程 `pids` 追踪，修复后台冷启动抢占前台会话、辅助进程退出误撤主进程、`SESSION_WAKE_FD` 复用竞态及全局 `waitpid(-1)` 抢收子进程问题
+- ⚙️ 修复 `config.toml` 删除不清空旧 spec、`"__DELETE__"` 串染 `device`、日志默认误开与文件删除后不续写问题
+
+### 🎨 WebUI 修复与界面优化
+- 💾 修复 WebUI 保存时静默丢弃 `hide_maps`、`default_hide_maps` 与 `sdk_int = "__DELETE__"` 的问题
+- 🧩 修复模板编辑取消污染状态、`pkg@0` 误删分身回退裸键、在线模板超时阻断重试/缓存频繁失效、覆盖导入残留旧字段及系统应用误显「未安装」
+- 🧹 精简 9 项冗余/未使用前端依赖（移除 `simple-icons`、`@chenglou/pretext`、`@element-plus/icons-vue`、`@emnapi/*` 等）
+- ✨ 统一 Material 3 钴蓝视觉规范：磨砂吸顶顶栏与胶囊底栏、Tonal 状态标签、统一圆角层级与无障碍焦点支持
+- 📦 修复安装脚本 `chooseport` 被非音量事件打断及打包脚本 CRLF / `.so` 检查问题
+
 ## ⬆️[v1.6.0 → v1.7.0] - 2026-11-09
 
 ### 🆕 新功能
