@@ -1,0 +1,68 @@
+name: Release MorphKit Module
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Update module.prop version info
+        run: |
+          SHORT_HASH=$(git rev-parse --short HEAD)
+          TODAY=$(TZ='Asia/Shanghai' date +%Y%m%d)
+          TAG_NAME="${GITHUB_REF_NAME}"
+          sed -i "s/^version=.*/version=${TAG_NAME} (${SHORT_HASH}-release)/" module/module.prop
+          sed -i "s/^versionCode=.*/versionCode=${TODAY}/" module/module.prop
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r30
+          add-to-path: true
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rust-src
+          toolchain: nightly
+          targets: aarch64-linux-android
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+          cache-dependency-path: webui/package-lock.json
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib
+          cargo install cargo-ndk --locked
+
+      - name: Type check WebUI
+        run: |
+          cd webui
+          npm ci
+          npm run type-check
+
+      - name: Build MorphKit
+        run: |
+          cargo run --package xtask -- build -r
+          cp "output/morph_kit-(release).zip" "output/MorphKit-${GITHUB_REF_NAME}-release.zip"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: output/MorphKit-${{ github.ref_name }}-release.zip
+          generate_release_notes: true
