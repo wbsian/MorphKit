@@ -27,6 +27,7 @@ export const useAppsStore = defineStore('apps', () => {
 
   let userAppsLoadPromise: Promise<void> | null = null
   let systemAppsLoadPromise: Promise<void> | null = null
+  let allAppsLoadPromise: Promise<void> | null = null
 
   async function runWithLoading<T>(task: () => Promise<T>) {
     pendingRequests.value += 1
@@ -139,8 +140,6 @@ export const useAppsStore = defineStore('apps', () => {
       return
     }
 
-    await ensureUserAppsLoaded()
-
     if (!systemAppsLoadPromise) {
       systemAppsLoadPromise = runWithLoading(async () => {
         error.value = null
@@ -165,16 +164,48 @@ export const useAppsStore = defineStore('apps', () => {
     return systemAppsLoadPromise
   }
 
+  async function ensureAllAppsLoaded() {
+    if (hasLoadedUserApps.value && hasLoadedSystemApps.value) {
+      return
+    }
+
+    if (!allAppsLoadPromise) {
+      allAppsLoadPromise = runWithLoading(async () => {
+        error.value = null
+        upsertInstalledApps(
+          (await getInstalledApps({ packageType: 'all' })).map((app) => ({
+            ...app,
+            installed: app.installed ?? true,
+          }))
+        )
+        hasLoadedUserApps.value = true
+        hasLoadedSystemApps.value = true
+      })
+        .catch((e) => {
+          error.value = e instanceof Error ? e.message : String(e)
+          throw e
+        })
+        .finally(() => {
+          allAppsLoadPromise = null
+        })
+    }
+
+    return allAppsLoadPromise
+  }
+
   // 加载已安装应用列表
   async function loadInstalledApps(options: LoadInstalledAppsOptions = {}) {
     const { includeSystem = false, resolvePackages = [] } = options
 
     try {
-      await ensureUserAppsLoaded()
-      if (includeSystem) {
-        await ensureSystemAppsLoaded()
-      }
-      await resolvePackagesInfo(resolvePackages)
+      const listTask =
+        includeSystem && !hasLoadedUserApps.value && !hasLoadedSystemApps.value
+          ? ensureAllAppsLoaded()
+          : includeSystem
+            ? Promise.all([ensureUserAppsLoaded(), ensureSystemAppsLoaded()])
+            : ensureUserAppsLoaded()
+
+      await Promise.all([listTask, resolvePackagesInfo(resolvePackages)])
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e)
     }

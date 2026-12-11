@@ -19,13 +19,19 @@
             <p class="setting-desc">{{ t('settings.display.theme.desc') }}</p>
           </div>
         </div>
-        <BaseSelect
+        <el-select
           v-model="currentTheme"
           class="setting-control"
-          :options="themeOptions"
           :aria-label="t('settings.display.theme.label')"
           @change="onThemeChange"
-        />
+        >
+          <el-option
+            v-for="opt in themeOptions"
+            :key="opt.value"
+            :label="opt.label"
+            :value="opt.value"
+          />
+        </el-select>
       </div>
 
       <div class="setting-item setting-item-split">
@@ -38,13 +44,19 @@
             <p class="setting-desc">{{ t('settings.display.language.desc') }}</p>
           </div>
         </div>
-        <BaseSelect
+        <el-select
           v-model="currentLanguage"
           class="setting-control"
-          :options="languageOptions"
           :aria-label="t('settings.display.language.label')"
           @change="onLanguageChange"
-        />
+        >
+          <el-option
+            v-for="opt in languageOptions"
+            :key="opt.value"
+            :label="opt.label"
+            :value="opt.value"
+          />
+        </el-select>
       </div>
     </div>
 

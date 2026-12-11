@@ -31,13 +31,7 @@
             :inert="nav.activePage.value !== page.id"
             class="page-panel"
           >
-            <div
-              class="page-scroll"
-              @touchstart="overscroll.handleTouchStart"
-              @touchmove="overscroll.handleTouchMove"
-              @touchend="overscroll.handleTouchEnd"
-              @touchcancel="overscroll.handleTouchEnd"
-            >
+            <div class="page-scroll">
               <div class="page-scroll-content">
                 <header class="app-header">
                   <h1 class="header-title">
@@ -93,7 +87,6 @@ import { NAVIGATE_TO_PAGE_KEY } from './constants/module'
 import { usePageNavigation, PAGE_INDEX_BY_ID } from './composables/usePageNavigation'
 import { usePageSwipe } from './composables/usePageSwipe'
 import { useNavSlider } from './composables/useNavSlider'
-import { useOverscrollBounce } from './composables/useOverscrollBounce'
 import { usePageHistory } from './composables/usePageHistory'
 import type { PageId } from './stores/navigation'
 
@@ -175,8 +168,6 @@ const swipe = usePageSwipe({
   setActivePageSilent: nav.setActivePageSilent,
 })
 
-const overscroll = useOverscrollBounce()
-
 /*
  * 悬浮底栏滑块：按住横向拖动切页。拖动中把页面轨道按进度实时推过去
  * （swipe.previewTo），松手交给 nav.handlePageChange 做吸附 + 历史入栈；
@@ -257,7 +248,6 @@ onMounted(() => {
 onUnmounted(() => {
   history.cleanup()
   swipe.cleanup()
-  overscroll.cleanup()
   nav.cleanup()
 
   window.removeEventListener('resize', syncWidth)

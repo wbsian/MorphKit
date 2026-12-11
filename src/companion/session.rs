@@ -20,7 +20,7 @@ use super::{
     density::{query_density_override, restore_density, set_density},
     procs::session_process_alive,
     props::{
-        apply_props_batch, backup_property, property_exists, restore_props_batch,
+        apply_props_batch, backup_properties, property_exists, restore_props_batch,
     },
     watch::{generation_stale, invalidate, spawn_session_watch},
 };
@@ -161,30 +161,14 @@ pub(super) fn activate_session(sess: &mut Session) {
         }
     }
 
-    // 采样原始值基线：先走 backup_property（含 getprop 回退），仅当 sys_prop 与 getprop
-    // 均确认不存在（空串且 property_exists == Some(false)）时才记入 absent_props，
-    // 防止真机存在但 sys_prop 未命中的属性在恢复时被误删。
-    let mut prop_backups = HashMap::new();
-    let mut absent_props = HashSet::new();
-    for key in effective_props.keys().chain(sess.spec.delete_props.iter()) {
-        if prop_backups.contains_key(key) {
-            continue;
-        }
-        match backup_property(key) {
-            Ok(val) => {
-                if val.is_empty() && property_exists(key) == Some(false) {
-                    absent_props.insert(key.clone());
-                }
-                prop_backups.insert(key.clone(), val);
-            }
-            Err(e) => {
-                error!(
-                    "FG activation: backup failed for '{key}' ('{}'): {e}",
-                    sess.package
-                );
-            }
-        }
-    }
+    // 采样原始值基线：先走 sys_prop::get 快路径，未命中的 key 统一走单次 getprop 快照；
+    // 仅当 sys_prop 与 getprop 均确认不存在时才记入 absent_props，防止误删真机属性。
+    let (prop_backups, absent_props) = backup_properties(
+        effective_props
+            .keys()
+            .chain(sess.spec.delete_props.iter())
+            .map(String::as_str),
+    );
 
     let orig_density = if sess.spec.density.is_some() {
         match query_density_override() {

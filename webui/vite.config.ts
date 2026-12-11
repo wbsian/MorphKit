@@ -25,10 +25,17 @@ export default defineConfig({
     },
   },
   build: {
+    target: 'es2022',
     outDir: '../module/webroot',
     emptyOutDir: true, // 清空目录，避免旧文件堆积
     assetsDir: 'assets',
     rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/element-plus')) return 'ui'
+          if (id.includes('node_modules/vue') || id.includes('node_modules/pinia')) return 'vendor'
+        },
+      },
       checks: {
         // unplugin-vue-components 的 transformInclude 过滤在 JS 包装 hook 内执行，
         // 会对每个模块（含 node_modules）调用一次，异步耗时与 vite:css 等并发

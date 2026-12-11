@@ -37,6 +37,13 @@ jobs:
           toolchain: nightly
           targets: aarch64-linux-android
 
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            xtask
+
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
@@ -44,11 +51,8 @@ jobs:
           cache: 'npm'
           cache-dependency-path: webui/package-lock.json
 
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-multilib
-          cargo install cargo-ndk --locked
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
 
       - name: Type check WebUI
         run: |

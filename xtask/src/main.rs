@@ -354,7 +354,9 @@ fn build_webui() -> Result<()> {
         command
     };
 
-    run_command(npm().arg("install"), "npm install")?;
+    if !Path::new("webui/node_modules").exists() {
+        run_command(npm().arg("install"), "npm install")?;
+    }
     run_command(npm().args(["run", "build"]), "npm run build")?;
 
     Ok(())
