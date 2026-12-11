@@ -52,7 +52,9 @@ jobs:
           cache-dependency-path: webui/package-lock.json
 
       - name: Install cargo-ndk
-        uses: taiki-e/install-action@cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
 
       - name: Type check WebUI
         run: |
