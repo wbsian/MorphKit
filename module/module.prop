@@ -1,7 +1,7 @@
 id=morph_kit
 name=MorphKit
-version=v1.1.0
-versionCode=20261205
+version=v1.1.1
+versionCode=20261211
 author=sian (based on Seyud)
 description=基于 Zygisk 的进程级设备身份与系统属性伪装工具（COW 零驻留 · 原生 WebUI）
 webuiIcon=webui-icon.png

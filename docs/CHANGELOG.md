@@ -1,5 +1,15 @@
 # 📝更新日志
 
+## ⬆️[MorphKit v1.1.1] - 2026-12-11
+
+### ⚡ 性能优化与代码精简
+- 🚀 Companion `backup_properties` 批量采样：对 `sys_prop::get` 未命中的 key 合并为单次 `getprop` 快照，消除逐属性 fork 延迟
+- 🔧 `apply_props_batch` / `restore_props_batch` / `restore_properties` 每批仅初始化一次 `ResetProp`，并仅对实际产生 long buffer 孤儿或删除的上下文按需执行 `rebuild_all_contexts`
+- 📱 WebUI `loadInstalledApps` 支持 `packageType: 'all'` 单次加载与用户/系统应用并行拉取，并发执行 `resolvePackagesInfo`
+- 📦 Vite 启用 `es2022` 目标与 `vendor` / `ui` `manualChunks` 分包（产物体积降至 ~703.5 KB）
+- 🧹 移除 `website/` 文档站、精简 `BaseSelect.vue`（改用 `<el-select>`）、`useOverscrollBounce.ts`（恢复 WebView 原生滚动）、`ksu.ts` 旧版多用户 shell fork 链与 `build_webui.py`（总精简 5,200+ 行，100% 保留运行时功能）
+- ⚙️ GitHub Actions 接入 `Swatinem/rust-cache@v2` 与 `taiki-e/install-action@v2` (`cargo-ndk`)，`xtask` 在 `webui/node_modules` 已存在时跳过重复 `npm install`
+
 ## ⬆️[MorphKit v1.1.0] - 2026-12-07
 
 ### 🐛 核心与 Companion 修复

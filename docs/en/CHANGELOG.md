@@ -1,5 +1,15 @@
 # 📝 Changelog
 
+## ⬆️[MorphKit v1.1.1] - 2026-12-11
+
+### ⚡ Performance & Codebase Slimming
+- 🚀 Batched Companion `backup_properties`: coalesces `sys_prop::get` misses into a single `getprop` snapshot instead of per-key forks
+- 🔧 Reuses a single `ResetProp` instance per batch and triggers `rebuild_all_contexts` only for contexts that actually orphaned a long buffer or deleted a property
+- 📱 Parallelized WebUI `loadInstalledApps` (`packageType: 'all'` single-shot fetch, concurrent user/system loading and `resolvePackagesInfo`)
+- 📦 Configured Vite `target: 'es2022'` and `vendor` / `ui` `manualChunks` splitting (~703.5 KB `webroot`)
+- 🧹 Removed `website/` VitePress docs site, replaced `BaseSelect.vue` with `<el-select>`, removed JS `useOverscrollBounce.ts` in favor of native WebView scrolling, slimmed `ksu.ts` legacy multi-user shell fork chain and `build_webui.py` (5,200+ lines removed with 100% runtime parity)
+- ⚙️ Added `Swatinem/rust-cache@v2` and `taiki-e/install-action@v2` (`cargo-ndk`) to GitHub Actions; skipped redundant `npm install` in `xtask` when `webui/node_modules` exists
+
 ## ⬆️[MorphKit v1.1.0] - 2026-12-07
 
 ### 🐛 Core & Companion Fixes
