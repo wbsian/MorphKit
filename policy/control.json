@@ -1,4 +1,4 @@
 {
-  "payload": "{\"access_mode\":\"blocklist\",\"announcement\":{\"action_label\":\"\",\"action_url\":\"\",\"level\":\"info\",\"message\":\"\",\"title\":\"\"},\"blocked_versions\":[],\"cache_ttl_secs\":0,\"device_rules\":{},\"disabled_features\":[],\"enabled\":true,\"expires_at\":1828611783,\"issued_at\":1797080601,\"min_version\":\"1.2.2\",\"reason\":\"\",\"refresh_interval_secs\":30,\"seq\":9}",
-  "sig": "8fdb67d031e842ea98ff98e9e3a07d7a86f6b3f082c87129e49c2c986b72091bea7ebf97c46f7684ff0137f760a02620910e474acf835b42036c45d879ff4602"
+  "payload": "{\"access_mode\":\"blocklist\",\"announcement\":{\"action_label\":\"\",\"action_url\":\"\",\"level\":\"info\",\"message\":\"\",\"title\":\"\"},\"blocked_versions\":[],\"cache_ttl_secs\":0,\"device_rules\":{},\"disabled_features\":[],\"enabled\":true,\"expires_at\":1828611783,\"issued_at\":1797082330,\"min_version\":\"1.2.3\",\"reason\":\"\",\"refresh_interval_secs\":30,\"seq\":10}",
+  "sig": "c163106e1bb93c933f82b6009f0e30be37e1355992c32f29add1a4d9b0ba8926fb2f6699c53659c06577aebba2920b0238744925658833823a889bc499690405"
 }
