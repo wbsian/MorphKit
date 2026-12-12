@@ -26,7 +26,8 @@
 - **Birleşik Yürütme Akışı**: Mod seçimi gerektirmeden JNI `Build` alanlarını, COW süreç özel özellik kopyalarını, Companion `resetprop` ve dinamik DPI ayarlarını otomatik yönetir.
 - **Sıfır Kalıcılıklı COW Motoru**: Sistem özelliklerini sürece özel anonim kopyalarda değiştirir, geçici tamponları temizler ve işlem bitince modülü kaldırır.
 - **Çoklu Paket ve Süreç Destekli Companion**: Android 10–17, çoklu pencere ve çoklu kullanıcı klonlarında ön plan oturumlarını güvenle yönetir ve çıkışta sistem değerlerini geri yükler.
-- **Material 3 Yerel WebUI**: KernelSU `pm`/`io` arayüzleriyle kabuk çatallamadan hızlı yönetim, çevrimiçi şablon kütüphanesi ve ZIP/`system.prop` dönüştürme desteği.
+- **Material 3 Yerel WebUI**: KernelSU `pm`/`io` arayüzleriyle kabuk çatallamadan hızlı yönetim, yerleşik 916 cihaz şablonu kütüphanesi (0ms anlık arama) ve ZIP/`system.prop` dönüştürme desteği.
+- **Uzaktan Politika ve Yapılandırma Koruması**: Ed25519 imzalı uzaktan politika denetimi, çalışma zamanı yapılandırma doğrulaması ve yedek kurtarma koruması.
 
 ## Kurulum ve Kullanım
 

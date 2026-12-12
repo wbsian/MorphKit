@@ -28,6 +28,9 @@ Modified and maintained by **sian**, based on [Seyud/device_faker](https://githu
 - **Multi-Package & Multi-Process Companion**: Maintains an isolated per-package session table and tracks multiple live PIDs per app so background cold-starts never disrupt an active foreground spoof, with full Android 10–17 and multi-user foreground detection.
 - **Blank Default & Hot Reload**: Ships with no hard-coded app/game packages; supports deterministic template priority by declaration order and live hot-reload on config edits or deletion.
 - **Material 3 Native WebUI**: Cobalt-blue Material Design 3 interface with frosted top/bottom navigation and KernelSU `pm`/`io` native APIs (zero shell fork), preserving advanced fields such as `hide_maps` and `sdk_int = "__DELETE__"`.
+- **Built-in Offline Template Library**: Pre-bundled with 916 device templates (category/brand chips, 0ms instant search, and imported badges), removing all online template network dependencies.
+- **Admin Remote Policy & Anti-Tamper**: Offline Ed25519-signed policy enforcement (global kill switch, version gating, feature toggles, and announcements) with compile-time obfuscated pubkey/mirrors and anti-replay `seq`.
+- **Config Reliability Protection**: Runtime config schema validation, temp-file readback verification before atomic replace, persistent backup-recovery protection banner, duplicate/empty template guards, and full TOML order preservation.
 
 ## Engine Layers
 
@@ -43,7 +46,7 @@ Modified and maintained by **sian**, based on [Seyud/device_faker](https://githu
 
 1. Download the latest `MorphKit-v1.2.0-release.zip` from [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) (development builds are also available in [Actions](https://github.com/wbsian/MorphKit/actions/workflows/build.yml)).
 2. Flash the module zip in **KernelSU / SukiSU / APatch / Magisk (with ZygiskNext / ReZygisk)** and reboot.
-3. Open **MorphKit WebUI** in your root manager to import/create templates and bind target apps.
+3. Open **MorphKit WebUI** in your root manager to import from the built-in offline template library or create custom templates and bind target apps.
 4. Force-stop and relaunch the target app for changes to take effect (no reboot required).
 
 ## Quick Configuration
