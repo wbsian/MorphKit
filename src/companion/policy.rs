@@ -420,9 +420,10 @@ fn evaluate_runtime(rt: &RuntimePolicy, now: u64) -> (PolicyDecision, String, Po
                 0,
             );
         }
+        let max_live_age = payload.refresh_interval_secs.clamp(15, 3600).saturating_add(15);
         if cached.fetched_at > now.saturating_add(60)
             || cached.fetched_at.saturating_add(300) < payload.issued_at
-            || now.saturating_sub(cached.fetched_at) > 15
+            || now.saturating_sub(cached.fetched_at) > max_live_age
         {
             return (
                 PolicyDecision {
@@ -832,8 +833,14 @@ pub(super) fn ensure_started() {
                         let rt = lock.lock().unwrap_or_else(|p| p.into_inner());
                         rt.payload
                             .as_ref()
-                            .map(|p| p.refresh_interval_secs.clamp(15, 3600))
-                            .unwrap_or(60)
+                            .map(|p| {
+                                if p.cache_ttl_secs == 0 {
+                                    p.refresh_interval_secs.clamp(15, 30)
+                                } else {
+                                    p.refresh_interval_secs.clamp(15, 3600)
+                                }
+                            })
+                            .unwrap_or(30)
                     };
 
                     let (lock, cv) = runtime_pair();

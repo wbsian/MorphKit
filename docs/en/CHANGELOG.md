@@ -1,5 +1,9 @@
 # 📝 Changelog
 
+## ⬆️[MorphKit v1.2.2] - 2026-12-12
+- **Persistent Device Roster & Quick Controls**: Admin Console now keeps a local device roster with batch import, status filters, and 1-click Block/Unblock + Push controls
+- **0s Live Mode & Lock Gate Fixes**: Fixed post-unlock ResizeObserver measurement, stale snapshot flash-unlock, and 0s live-mode foreground window alignment
+
 ## ⬆️[MorphKit v1.2.1] - 2026-12-12
 - **Per-Device Policy Targeting**: Companion derives a stable local Device ID (`MK-XXXXXXXXXXXXXXXX`) supporting per-device blocklist/allowlist rules, expiry, feature disables, and one-tap copy in WebUI
 - **WebUI Mandatory Lock Gate**: Locks all configuration pages and save actions full-screen whenever policy is inactive, offline, or device-blocked, leaving only Device ID copy and online re-verification

@@ -35,14 +35,15 @@ function setupEnv() {
   })
   setActivePinia(createPinia())
   const policyStore = usePolicyStore()
+  policyStore.liveVerifiedInSession = true
   policyStore.status = {
     allowed: true,
     state: 'active',
     reason: '',
     device_id: 'MK-TEST000000000001',
     seq: 1,
-    min_version: '1.2.1',
-    current_version: '1.2.1',
+    min_version: '1.2.2',
+    current_version: '1.2.2',
     last_sync_at: Math.floor(Date.now() / 1000),
     expires_at: Math.floor(Date.now() / 1000) + 86400,
     cache_ttl_secs: 0,

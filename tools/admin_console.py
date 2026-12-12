@@ -164,6 +164,43 @@ def make_handler(csrf_token: str) -> type[BaseHTTPRequestHandler]:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return
 
+            if self.path == "/api/hash-devices":
+                try:
+                    body = self._read_json()
+                    items = body.get("items")
+                    if not isinstance(items, list):
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"error": "items must be list"})
+                        return
+                    results = []
+                    for item in items:
+                        if not isinstance(item, dict):
+                            continue
+                        dev_id = str(item.get("device_id", "")).strip().upper()
+                        if not dev_id:
+                            continue
+                        results.append({
+                            "device_id": dev_id,
+                            "note": str(item.get("note", "")).strip(),
+                            "device_hash": policy_admin.hash_device_id(dev_id),
+                        })
+                    self._send_json(HTTPStatus.OK, {"items": results})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+
+            if self.path == "/api/devices/save":
+                try:
+                    body = self._read_json()
+                    devices_meta = body.get("devices_meta")
+                    if not isinstance(devices_meta, dict):
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"error": "devices_meta must be object"})
+                        return
+                    _save_devices_meta(devices_meta)
+                    self._send_json(HTTPStatus.OK, {"ok": True, "devices_meta": _load_devices_meta()})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+                return
+
             if self.path == "/api/publish":
                 try:
                     body = self._read_json()
@@ -187,7 +224,7 @@ def make_handler(csrf_token: str) -> type[BaseHTTPRequestHandler]:
                         msg = str(body.get("commit_message") or "").strip() or (
                             f"chore(policy): update seq {signed['seq']}"
                         )
-                        rc, commit_out = _run_git("commit", "-m", msg)
+                        rc, commit_out = _run_git("commit", "--only", "policy/control.json", "-m", msg)
                         if rc != 0 and "nothing to commit" not in commit_out.lower():
                             raise RuntimeError(f"git commit 失败: {commit_out}")
                         logs.append(commit_out)

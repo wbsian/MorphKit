@@ -2,7 +2,7 @@
 // Copyright (c) 2025-2026 Seyud
 // Device Faker: https://github.com/Seyud/device_faker
 
-import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 
 /**
  * 底部导航「悬浮滑块」拖动切页。
@@ -220,12 +220,23 @@ export function useNavSlider(opts: NavSliderOptions) {
     return window.performance.now() < suppressClickUntil
   }
 
+  watch(
+    opts.navRef,
+    (el) => {
+      resizeObserver?.disconnect()
+      resizeObserver = null
+      if (el) {
+        measure()
+        if (typeof window.ResizeObserver === 'function') {
+          resizeObserver = new window.ResizeObserver(() => measure())
+          resizeObserver.observe(el)
+        }
+      }
+    },
+    { flush: 'post', immediate: true }
+  )
+
   onMounted(() => {
-    measure()
-    if (typeof window.ResizeObserver === 'function' && opts.navRef.value) {
-      resizeObserver = new window.ResizeObserver(() => measure())
-      resizeObserver.observe(opts.navRef.value)
-    }
     window.addEventListener('resize', measure, { passive: true })
   })
 

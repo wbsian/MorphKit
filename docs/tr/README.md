@@ -31,7 +31,7 @@
 
 ## Kurulum ve Kullanım
 
-1. [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) sayfasından en güncel `MorphKit-v1.2.0-release.zip` paketini indirin.
+1. [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) sayfasından en güncel `MorphKit-v1.2.2-release.zip` paketini indirin.
 2. **KernelSU / SukiSU / APatch / Magisk (ZygiskNext / ReZygisk etkin)** üzerinden modülü yükleyip cihazı yeniden başlatın.
 3. **MorphKit WebUI** arayüzünden şablon içe aktarın ve hedef uygulamaları eşleştirin.
 4. Değişikliklerin etkinleşmesi için hedef uygulamayı durdurup yeniden açın.

@@ -4,3 +4,5 @@ target/
 .zed/
 *.key
 .morphkit_admin*
+__pycache__/
+*.pyc

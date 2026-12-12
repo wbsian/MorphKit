@@ -13,8 +13,32 @@ export const usePolicyStore = defineStore('policy', () => {
   const verifying = ref(false)
   const initialized = ref(false)
   const lastError = ref('')
+  const liveVerifiedInSession = ref(false)
 
-  const isLocked = computed(() => !status.value || !status.value.allowed)
+  const isLocked = computed(() => {
+    if (!status.value || !status.value.allowed) return true
+    if (import.meta.env?.DEV) return false
+
+    const now = Math.floor(Date.now() / 1000)
+    if (status.value.expires_at > 0 && now > status.value.expires_at) {
+      return true
+    }
+    if (status.value.cache_ttl_secs === 0) {
+      return (
+        verifying.value ||
+        !liveVerifiedInSession.value ||
+        Boolean(lastError.value) ||
+        Boolean(status.value.last_sync_error)
+      )
+    }
+    if (
+      status.value.cache_ttl_secs > 0 &&
+      now - status.value.last_sync_at > status.value.cache_ttl_secs
+    ) {
+      return true
+    }
+    return false
+  })
   const deviceId = computed(() => status.value?.device_id || '')
 
   async function refreshSnapshot(): Promise<PolicyStatusSnapshot | null> {
@@ -42,8 +66,13 @@ export const usePolicyStore = defineStore('policy', () => {
       if (res.status) {
         status.value = res.status
       }
-      if (res.outcome === 'failed' || res.outcome === 'trigger_error') {
-        lastError.value = res.error || ''
+      if (res.outcome === 'updated' && res.status?.allowed && !res.status.last_sync_error) {
+        liveVerifiedInSession.value = true
+      } else {
+        liveVerifiedInSession.value = false
+        if (res.outcome === 'failed' || res.outcome === 'trigger_error') {
+          lastError.value = res.error || ''
+        }
       }
       initialized.value = true
       return res
@@ -62,6 +91,7 @@ export const usePolicyStore = defineStore('policy', () => {
       (snap.cache_ttl_secs > 0 && now - snap.last_sync_at > snap.cache_ttl_secs)
 
     if (needsVerify) {
+      liveVerifiedInSession.value = false
       await verifyNow()
     }
   }
@@ -72,6 +102,7 @@ export const usePolicyStore = defineStore('policy', () => {
     verifying,
     initialized,
     lastError,
+    liveVerifiedInSession,
     isLocked,
     deviceId,
     refreshSnapshot,

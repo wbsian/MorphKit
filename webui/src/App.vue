@@ -394,23 +394,33 @@ function syncWidth() {
   swipe.snapToCurrentPage()
 }
 
+watch(
+  pageStageRef,
+  (el) => {
+    pageStageResizeObserver?.disconnect()
+    pageStageResizeObserver = null
+    if (el) {
+      syncWidth()
+      if (typeof window.ResizeObserver === 'function') {
+        pageStageResizeObserver = new window.ResizeObserver(syncWidth)
+        pageStageResizeObserver.observe(el)
+      }
+    }
+  },
+  { flush: 'post', immediate: true }
+)
+
 onMounted(() => {
   history.setupHistory()
   void policyStore.refreshOnOpen()
   nav.scheduleConfigBootstrap()
   nav.schedulePageWarmup()
   nav.scheduleAppDataWarmup()
-  syncWidth()
 
   document.addEventListener('visibilitychange', handleVisibilityChange)
   window.addEventListener('resize', syncWidth, { passive: true })
   window.addEventListener('resize', syncSearchKeyboardViewport, { passive: true })
   visualViewport?.addEventListener('resize', syncSearchKeyboardViewport, { passive: true })
-
-  if (typeof window.ResizeObserver === 'function' && pageStageRef.value) {
-    pageStageResizeObserver = new window.ResizeObserver(syncWidth)
-    pageStageResizeObserver.observe(pageStageRef.value)
-  }
 
   mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
   systemPrefersDark.value = mediaQuery.matches

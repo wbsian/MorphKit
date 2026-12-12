@@ -51,23 +51,16 @@
       gap: 20px;
     }
     .brand {
-      padding: 4px 8px;
+      padding: 4px 8px 14px;
       border-bottom: 1px solid var(--border);
-      padding-bottom: 14px;
     }
-    .brand h1 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-    .brand p {
-      margin: 2px 0 0;
-      font-size: 12px;
-      color: var(--muted);
-    }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
     .nav { display: flex; flex-direction: column; gap: 4px; }
     .nav button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       text-align: left;
       padding: 9px 12px;
       border: 1px solid transparent;
@@ -82,6 +75,14 @@
       background: var(--cobalt-soft);
       color: var(--cobalt);
       border-color: #D5E1FF;
+    }
+    .nav-count {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--subtle);
+      color: var(--muted);
     }
     .rail-meta {
       margin-top: auto;
@@ -105,16 +106,13 @@
     .badge.ok { background: var(--green-soft); color: var(--green); }
     .badge.err { background: var(--red-soft); color: var(--red); }
     .badge.warn { background: var(--amber-soft); color: var(--amber); }
+    .badge.neutral { background: var(--subtle); color: var(--muted); }
     .main {
       padding: 24px 28px 92px;
-      max-width: 1040px;
+      max-width: 1080px;
       width: 100%;
     }
-    .section-title {
-      margin: 0 0 16px;
-      font-size: 18px;
-      font-weight: 700;
-    }
+    .section-title { margin: 0 0 16px; font-size: 18px; font-weight: 700; }
     .panel {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -122,22 +120,9 @@
       padding: 18px 20px;
       margin-bottom: 16px;
     }
-    .panel h3 {
-      margin: 0 0 12px;
-      font-size: 14px;
-      font-weight: 700;
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-    }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
+    .panel h3 { margin: 0 0 12px; font-size: 14px; font-weight: 700; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     label.field {
       display: flex;
       flex-direction: column;
@@ -187,11 +172,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .pill-btn.active {
-      background: var(--cobalt);
-      border-color: var(--cobalt);
-      color: #fff;
-    }
+    .pill-btn.active { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
     .btn {
       padding: 8px 14px;
       border: 1px solid var(--border);
@@ -202,8 +183,10 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .btn:disabled { opacity: 0.55; cursor: default; }
     .btn.primary { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
     .btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn.ok { background: var(--green); border-color: var(--green); color: #fff; }
     .btn.sm { padding: 5px 10px; font-size: 12px; }
     .device-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
     .device-card {
@@ -216,9 +199,10 @@
       gap: 12px;
       flex-wrap: wrap;
     }
-    .device-meta { display: flex; flex-direction: column; gap: 3px; }
-    .device-id { font-family: var(--mono); font-weight: 700; font-size: 13.5px; }
-    .device-sub { font-size: 12px; color: var(--muted); }
+    .device-card.is-blocked { border-color: #F5C2C2; background: #FFFDFD; }
+    .device-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .device-id { font-family: var(--mono); font-weight: 700; font-size: 13.5px; cursor: pointer; }
+    .device-sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
     .action-bar {
       position: fixed;
       left: 224px;
@@ -261,10 +245,10 @@
         <p>Ed25519 远程策略签发</p>
       </div>
       <div class="nav">
-        <button data-tab="global" class="active">总控与时效</button>
-        <button data-tab="devices">单设备管控</button>
-        <button data-tab="versions">版本与特性</button>
-        <button data-tab="announce">公告与签名预览</button>
+        <button data-tab="devices" class="active"><span>单设备管控</span><span class="nav-count" id="navDevCount">0</span></button>
+        <button data-tab="global"><span>总控与时效</span></button>
+        <button data-tab="versions"><span>版本与特性</span></button>
+        <button data-tab="announce"><span>公告与签名预览</span></button>
       </div>
       <div class="rail-meta" id="railMeta">
         <div>加载状态中...</div>
@@ -272,7 +256,78 @@
     </aside>
 
     <main class="main">
-      <section id="tab-global">
+      <section id="tab-devices">
+        <h2 class="section-title">单设备快速控制中心</h2>
+        <div class="panel">
+          <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+            <div class="row" id="filterPills"></div>
+            <div class="row">
+              <input type="text" id="devSearch" style="width: 220px;" placeholder="搜索备注 / MK-ID / 哈希" />
+              <button type="button" class="btn sm" id="btnToggleBatch">批量导入</button>
+            </div>
+          </div>
+          <div id="batchBox" style="display:none; margin-bottom: 12px; padding: 12px; background: var(--subtle); border-radius: 8px;">
+            <label class="field" style="margin-bottom: 8px;">
+              每行一台设备（格式：MK-XXXXXXXXXXXXXXXX 备注名）
+              <textarea id="batchInput" rows="4" placeholder="MK-8F3A19C4E2B701D5 测试机小米15&#10;MK-1A2B3C4D5E6F7788 备用机"></textarea>
+            </label>
+            <button type="button" class="btn primary sm" id="btnBatchImport">导入到设备列表</button>
+          </div>
+          <div class="device-list" id="deviceList"></div>
+        </div>
+
+        <div class="panel">
+          <h3 id="devFormTitle">添加 / 编辑单设备规则</h3>
+          <div class="grid-2" style="margin-bottom: 10px;">
+            <label class="field">
+              设备 ID（在手机 WebUI 主页或锁屏页复制）
+              <input type="text" id="devIdInput" class="mono" placeholder="MK-8F3A19C4E2B701D5" />
+            </label>
+            <label class="field">
+              本地私密备注（仅存本机，不上传 GitHub）
+              <input type="text" id="devNoteInput" placeholder="例如：测试机小米15" />
+            </label>
+          </div>
+          <div class="grid-2" style="margin-bottom: 10px;">
+            <label class="field">
+              控制动作
+              <select id="devActionInput">
+                <option value="none">正常放行（仅保留在设备列表）</option>
+                <option value="block">封禁该设备（block）</option>
+                <option value="allow">白名单放行（allow）</option>
+                <option value="override">仅定制特性/公告（override）</option>
+              </select>
+            </label>
+            <label class="field">
+              有效期（小时，0 = 永久）
+              <input type="number" id="devHoursInput" min="0" value="0" />
+            </label>
+          </div>
+          <label class="field" style="margin-bottom: 10px;">
+            单设备拦截提示原因
+            <input type="text" id="devReasonInput" placeholder="例如：该设备已被管理员远程停用" />
+          </label>
+          <div class="grid-2" style="margin-bottom: 10px;">
+            <label class="field">
+              单设备专属公告标题（可选）
+              <input type="text" id="devAnnTitle" placeholder="仅对该设备显示的标题" />
+            </label>
+            <label class="field">
+              单设备专属公告正文（可选）
+              <input type="text" id="devAnnMsg" placeholder="仅对该设备显示的正文" />
+            </label>
+          </div>
+          <div class="row" style="justify-content: space-between;">
+            <div class="row">
+              <label><input type="checkbox" id="devFeatResetprop" /> 禁用 Resetprop</label>
+              <label><input type="checkbox" id="devFeatDpi" /> 禁用动态 DPI</label>
+            </div>
+            <button type="button" class="btn primary" id="btnAddDevice">保存设备到列表</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-global" style="display:none;">
         <h2 class="section-title">总控与时效</h2>
         <div class="panel">
           <h3>全局运行开关</h3>
@@ -314,67 +369,17 @@
         </div>
       </section>
 
-      <section id="tab-devices" style="display:none;">
-        <h2 class="section-title">单设备精准管控</h2>
-        <div class="panel">
-          <h3>添加或更新设备规则</h3>
-          <div class="grid-2" style="margin-bottom: 10px;">
-            <label class="field">
-              设备 ID（在手机 WebUI 主页复制）
-              <input type="text" id="devIdInput" class="mono" placeholder="MK-8F3A19C4E2B701D5" />
-            </label>
-            <label class="field">
-              本地私密备注（仅存本机，不上传 GitHub）
-              <input type="text" id="devNoteInput" placeholder="例如：测试机小米15" />
-            </label>
-          </div>
-          <div class="grid-2" style="margin-bottom: 10px;">
-            <label class="field">
-              动作
-              <select id="devActionInput">
-                <option value="block">封禁该设备（block）</option>
-                <option value="allow">白名单放行（allow）</option>
-                <option value="override">仅定制特性/公告（override）</option>
-              </select>
-            </label>
-            <label class="field">
-              有效期（小时，0 = 永久）
-              <input type="number" id="devHoursInput" min="0" value="0" />
-            </label>
-          </div>
-          <label class="field" style="margin-bottom: 10px;">
-            单设备提示原因
-            <input type="text" id="devReasonInput" placeholder="例如：该设备已被管理员远程停用" />
-          </label>
-          <div class="row" style="justify-content: space-between;">
-            <div class="row">
-              <label><input type="checkbox" id="devFeatResetprop" /> 禁用 Resetprop</label>
-              <label><input type="checkbox" id="devFeatDpi" /> 禁用动态 DPI</label>
-            </div>
-            <button type="button" class="btn primary" id="btnAddDevice">保存设备规则</button>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
-            <h3 style="margin:0;">已配置设备列表</h3>
-            <input type="text" id="devSearch" style="width: 240px;" placeholder="搜索设备 ID / 备注 / 哈希" />
-          </div>
-          <div class="device-list" id="deviceList"></div>
-        </div>
-      </section>
-
       <section id="tab-versions" style="display:none;">
         <h2 class="section-title">版本门控与全局特性开关</h2>
         <div class="panel">
           <div class="grid-2" style="margin-bottom: 12px;">
             <label class="field">
               最低允许版本（min_version）
-              <input type="text" id="minVersion" class="mono" placeholder="1.2.1" />
+              <input type="text" id="minVersion" class="mono" placeholder="1.2.2" />
             </label>
             <label class="field">
               封禁版本列表（逗号分隔）
-              <input type="text" id="blockedVersions" class="mono" placeholder="1.2.0, 1.1.1" />
+              <input type="text" id="blockedVersions" class="mono" placeholder="1.2.0, 1.2.1" />
             </label>
           </div>
           <div class="row">
@@ -439,8 +444,15 @@
     let stateData = null;
     let payload = null;
     let devicesMeta = {};
+    let devFilter = 'all';
+    let publishing = false;
 
     const $ = (id) => document.getElementById(id);
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[c]));
+    }
     function showToast(msg) {
       const el = $('toast');
       el.textContent = msg;
@@ -454,7 +466,7 @@
         document.querySelectorAll('.nav button').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         const tab = btn.dataset.tab;
-        ['global', 'devices', 'versions', 'announce'].forEach((t) => {
+        ['devices', 'global', 'versions', 'announce'].forEach((t) => {
           $('tab-' + t).style.display = t === tab ? 'block' : 'none';
         });
         renderPreview();
@@ -525,57 +537,180 @@
       $('jsonPreview').value = JSON.stringify(payload, null, 2);
     }
 
+    function getUnifiedDevices() {
+      const rules = payload.device_rules || {};
+      const hashes = new Set([...Object.keys(devicesMeta), ...Object.keys(rules)]);
+      return Array.from(hashes).map((hash) => {
+        const meta = devicesMeta[hash] || {};
+        const rule = rules[hash] || null;
+        const status = rule ? rule.action : 'normal';
+        return { hash, meta, rule, status };
+      });
+    }
+
     function renderDevices() {
+      const all = getUnifiedDevices();
+      $('navDevCount').textContent = String(all.length);
+      const counts = { all: all.length, normal: 0, block: 0, allow: 0, override: 0 };
+      all.forEach((d) => { if (counts[d.status] !== undefined) counts[d.status] += 1; });
+
+      const pills = [
+        ['all', '全部'],
+        ['normal', '正常'],
+        ['block', '已封禁'],
+        ['allow', '白名单'],
+        ['override', '定制'],
+      ];
+      $('filterPills').innerHTML = pills
+        .map(([k, label]) => `<button type="button" class="pill-btn ${devFilter === k ? 'active' : ''}" data-filter="${k}">${label} (${counts[k]})</button>`)
+        .join('');
+      $('filterPills').querySelectorAll('button').forEach((b) => {
+        b.onclick = () => { devFilter = b.dataset.filter; renderDevices(); };
+      });
+
       const list = $('deviceList');
       const q = $('devSearch').value.trim().toLowerCase();
-      const rules = payload.device_rules || {};
-      const entries = Object.entries(rules);
       list.innerHTML = '';
-      if (entries.length === 0) {
-        list.innerHTML = '<div class="device-sub">暂无单设备规则</div>';
+      const filtered = all.filter((d) => {
+        if (devFilter !== 'all' && d.status !== devFilter) return false;
+        const label = (d.meta.device_id || d.hash).toLowerCase();
+        const note = (d.meta.note || '').toLowerCase();
+        return !q || label.includes(q) || note.includes(q) || d.hash.toLowerCase().includes(q);
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="device-sub">当前筛选下暂无设备，可在下方添加或批量导入。</div>';
         return;
       }
-      for (const [hash, rule] of entries) {
-        const meta = devicesMeta[hash] || {};
+
+      for (const item of filtered) {
+        const { hash, meta, rule, status } = item;
         const label = meta.device_id || hash;
         const note = meta.note || '';
-        if (q && !label.toLowerCase().includes(q) && !note.toLowerCase().includes(q) && !hash.includes(q)) continue;
+        const badgeCls = status === 'block' ? 'err' : status === 'allow' ? 'ok' : status === 'override' ? 'warn' : 'neutral';
+        const statusText = status === 'block' ? '已封禁' : status === 'allow' ? '白名单' : status === 'override' ? '定制' : '正常放行';
+        const feats = rule?.disabled_features?.length ? ` · 禁用: ${rule.disabled_features.join(', ')}` : '';
+        const annTag = rule?.announcement?.title || rule?.announcement?.message ? ' · 含专属公告' : '';
+
         const card = document.createElement('div');
-        card.className = 'device-card';
-        const badgeCls = rule.action === 'block' ? 'err' : rule.action === 'allow' ? 'ok' : 'warn';
+        card.className = `device-card ${status === 'block' ? 'is-blocked' : ''}`;
         card.innerHTML = `
           <div class="device-meta">
-            <div><span class="device-id">${label}</span> <span class="badge ${badgeCls}">${rule.action}</span> ${note ? `<strong>${note}</strong>` : ''}</div>
-            <div class="device-sub mono">hash: ${hash} · 原因: ${rule.reason || '-'}</div>
+            <div>
+              ${note ? `<strong>${esc(note)}</strong> ` : ''}
+              <span class="device-id" title="点击复制设备 ID">${esc(label)}</span>
+              <span class="badge ${badgeCls}">${statusText}</span>
+            </div>
+            <div class="device-sub mono">hash: ${esc(hash)}${rule?.reason ? ` · 原因: ${esc(rule.reason)}` : ''}${esc(feats)}${esc(annTag)}</div>
           </div>
           <div class="row">
-            <button type="button" class="btn sm" data-act="block" data-hash="${hash}">封禁</button>
-            <button type="button" class="btn sm" data-act="allow" data-hash="${hash}">放行</button>
-            <button type="button" class="btn sm danger" data-act="del" data-hash="${hash}">移除</button>
+            ${status === 'block'
+              ? `<button type="button" class="btn sm ok" data-act="unblock-push">解封并推送</button>
+                 <button type="button" class="btn sm" data-act="unblock">仅解封</button>`
+              : `<button type="button" class="btn sm danger" data-act="block-push">封禁并推送</button>
+                 <button type="button" class="btn sm" data-act="block">仅封禁</button>`}
+            <button type="button" class="btn sm" data-act="allow">白名单</button>
+            <button type="button" class="btn sm" data-act="edit">编辑</button>
+            <button type="button" class="btn sm" data-act="del">删除</button>
           </div>
         `;
+        card.querySelector('.device-id').onclick = async () => {
+          if (navigator.clipboard) {
+            await navigator.clipboard.writeText(label);
+            showToast('已复制 ' + label);
+          }
+        };
         card.querySelectorAll('button').forEach((b) => {
-          b.addEventListener('click', () => {
+          b.onclick = async () => {
             const act = b.dataset.act;
-            const h = b.dataset.hash;
-            if (act === 'del') delete payload.device_rules[h];
-            else payload.device_rules[h].action = act;
-            renderDevices();
-            renderPreview();
-          });
+            payload.device_rules = payload.device_rules || {};
+            if (act === 'block' || act === 'block-push') {
+              payload.device_rules[hash] = {
+                action: 'block',
+                reason: rule?.reason || '当前设备已被管理员远程停用',
+                expires_at: rule?.expires_at || 0,
+                disabled_features: rule?.disabled_features || [],
+                announcement: rule?.announcement || { title: '', message: '', level: 'info', action_label: '', action_url: '' },
+              };
+              renderDevices();
+              renderPreview();
+              if (act === 'block-push') await publish(true);
+            } else if (act === 'unblock' || act === 'unblock-push') {
+              delete payload.device_rules[hash];
+              renderDevices();
+              renderPreview();
+              if (act === 'unblock-push') await publish(true);
+            } else if (act === 'allow') {
+              payload.device_rules[hash] = {
+                action: 'allow',
+                reason: '',
+                expires_at: rule?.expires_at || 0,
+                disabled_features: rule?.disabled_features || [],
+                announcement: rule?.announcement || { title: '', message: '', level: 'info', action_label: '', action_url: '' },
+              };
+              renderDevices();
+              renderPreview();
+            } else if (act === 'edit') {
+              $('devIdInput').value = meta.device_id || '';
+              $('devNoteInput').value = meta.note || '';
+              $('devActionInput').value = rule ? rule.action : 'none';
+              $('devReasonInput').value = rule?.reason || '';
+              $('devHoursInput').value = rule?.expires_at ? Math.max(1, Math.round((rule.expires_at - Math.floor(Date.now() / 1000)) / 3600)) : 0;
+              $('devFeatResetprop').checked = Boolean(rule?.disabled_features?.includes('companion_resetprop'));
+              $('devFeatDpi').checked = Boolean(rule?.disabled_features?.includes('dpi'));
+              $('devAnnTitle').value = rule?.announcement?.title || '';
+              $('devAnnMsg').value = rule?.announcement?.message || '';
+              $('devIdInput').focus();
+            } else if (act === 'del') {
+              delete payload.device_rules[hash];
+              delete devicesMeta[hash];
+              await api('/api/devices/save', { devices_meta: devicesMeta }).catch(() => {});
+              renderDevices();
+              renderPreview();
+            }
+          };
         });
         list.appendChild(card);
       }
     }
 
-    $('btnEnable').onclick = () => { payload.enabled = true; syncFormFromPayload(); };
-    $('btnDisable').onclick = () => { payload.enabled = false; syncFormFromPayload(); };
-    $('btnModeBlock').onclick = () => { payload.access_mode = 'blocklist'; syncFormFromPayload(); };
-    $('btnModeAllow').onclick = () => { payload.access_mode = 'allowlist'; syncFormFromPayload(); };
+    $('btnEnable').onclick = () => { collectFormToPayload(); payload.enabled = true; syncFormFromPayload(); };
+    $('btnDisable').onclick = () => { collectFormToPayload(); payload.enabled = false; syncFormFromPayload(); };
+    $('btnModeBlock').onclick = () => { collectFormToPayload(); payload.access_mode = 'blocklist'; syncFormFromPayload(); };
+    $('btnModeAllow').onclick = () => { collectFormToPayload(); payload.access_mode = 'allowlist'; syncFormFromPayload(); };
     document.querySelectorAll('[data-ttl]').forEach((b) => {
-      b.onclick = () => { payload.cache_ttl_secs = Number(b.dataset.ttl); syncFormFromPayload(); };
+      b.onclick = () => { collectFormToPayload(); payload.cache_ttl_secs = Number(b.dataset.ttl); syncFormFromPayload(); };
     });
     $('devSearch').oninput = renderDevices;
+    $('btnToggleBatch').onclick = () => {
+      $('batchBox').style.display = $('batchBox').style.display === 'none' ? 'block' : 'none';
+    };
+
+    $('btnBatchImport').onclick = async () => {
+      const lines = $('batchInput').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const items = lines.map((line) => {
+        const parts = line.split(/[\s,，]+/);
+        return { device_id: parts[0] || '', note: parts.slice(1).join(' ') };
+      }).filter((it) => it.device_id);
+      if (items.length === 0) return showToast('未识别到有效设备 ID');
+      try {
+        const res = await api('/api/hash-devices', { items });
+        for (const it of res.items) {
+          devicesMeta[it.device_hash] = {
+            device_id: it.device_id,
+            note: it.note || devicesMeta[it.device_hash]?.note || '',
+            updated_at: Math.floor(Date.now() / 1000),
+          };
+        }
+        await api('/api/devices/save', { devices_meta: devicesMeta });
+        $('batchInput').value = '';
+        $('batchBox').style.display = 'none';
+        renderDevices();
+        showToast(`已导入 ${res.items.length} 台设备到列表`);
+      } catch (e) {
+        showToast(e.message);
+      }
+    };
 
     $('btnAddDevice').onclick = async () => {
       const devId = $('devIdInput').value.trim().toUpperCase();
@@ -583,30 +718,49 @@
       try {
         const res = await api('/api/hash-device', { device_id: devId });
         const hash = res.device_hash;
+        const action = $('devActionInput').value;
         const hours = Math.max(0, parseInt($('devHoursInput').value || '0', 10) || 0);
         const feats = [];
         if ($('devFeatResetprop').checked) feats.push('companion_resetprop');
         if ($('devFeatDpi').checked) feats.push('dpi');
         payload.device_rules = payload.device_rules || {};
-        payload.device_rules[hash] = {
-          action: $('devActionInput').value,
-          reason: $('devReasonInput').value.trim(),
-          expires_at: hours > 0 ? Math.floor(Date.now() / 1000) + hours * 3600 : 0,
-          disabled_features: feats,
-          announcement: { title: '', message: '', level: 'info', action_label: '', action_url: '' },
-        };
+        if (action === 'none') {
+          delete payload.device_rules[hash];
+        } else {
+          payload.device_rules[hash] = {
+            action,
+            reason: $('devReasonInput').value.trim(),
+            expires_at: hours > 0 ? Math.floor(Date.now() / 1000) + hours * 3600 : 0,
+            disabled_features: feats,
+            announcement: {
+              title: $('devAnnTitle').value.trim(),
+              message: $('devAnnMsg').value.trim(),
+              level: 'info',
+              action_label: '',
+              action_url: '',
+            },
+          };
+        }
         devicesMeta[hash] = { device_id: res.device_id, note: $('devNoteInput').value.trim(), updated_at: Math.floor(Date.now() / 1000) };
+        await api('/api/devices/save', { devices_meta: devicesMeta });
         $('devIdInput').value = '';
         $('devNoteInput').value = '';
+        $('devReasonInput').value = '';
+        $('devAnnTitle').value = '';
+        $('devAnnMsg').value = '';
         renderDevices();
         renderPreview();
-        showToast('已添加设备规则，点击底部签名按钮生效');
+        showToast('已保存到设备列表');
       } catch (e) {
         showToast(e.message);
       }
     };
 
     async function publish(push) {
+      if (publishing) return;
+      publishing = true;
+      $('btnSignOnly').disabled = true;
+      $('btnPublishPush').disabled = true;
       collectFormToPayload();
       $('statusLine').textContent = push ? '正在签名并推送到 GitHub...' : '正在本地签名...';
       try {
@@ -619,6 +773,10 @@
         showToast(push ? '已签名并推送 GitHub，全网即将生效' : '本地签名完成');
       } catch (e) {
         showToast('失败: ' + e.message);
+      } finally {
+        publishing = false;
+        $('btnSignOnly').disabled = false;
+        $('btnPublishPush').disabled = false;
       }
     }
 
@@ -628,7 +786,7 @@
     function updateMeta() {
       const keyOk = stateData.key_present && stateData.key_matches_pubkey;
       $('railMeta').innerHTML = `
-        <div>分支: <span class="mono">${stateData.git_branch || '-'}</span></div>
+        <div>分支: <span class="mono">${esc(stateData.git_branch || '-')}</span></div>
         <div>当前 seq: <span class="mono">#${payload.seq}</span></div>
         <div><span class="badge ${keyOk ? 'ok' : 'err'}">${keyOk ? '私钥匹配公钥' : '私钥缺失或不匹配'}</span></div>
         <div><span class="badge ${stateData.sig_valid ? 'ok' : 'warn'}">${stateData.sig_valid ? '当前签名有效' : '待签名'}</span></div>
