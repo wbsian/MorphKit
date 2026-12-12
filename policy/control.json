@@ -1,4 +1,4 @@
 {
-  "payload": "{\"announcement\":{\"action_label\":\"\",\"action_url\":\"\",\"level\":\"info\",\"message\":\"\",\"title\":\"\"},\"blocked_versions\":[],\"cache_ttl_secs\":86400,\"disabled_features\":[],\"enabled\":true,\"expires_at\":1828611783,\"issued_at\":1797079505,\"min_version\":\"1.2.0\",\"reason\":\"\",\"refresh_interval_secs\":300,\"seq\":6}",
-  "sig": "cb6642e8c575ac5d3ee3bba22d653d814eb659a2d0cab2570b95364b344d417dfe44ca5ca2479336c39de086f4e0f65669392fd4985e7eb362863c62c0fa1c09"
+  "payload": "{\"announcement\":{\"action_label\":\"\",\"action_url\":\"\",\"level\":\"info\",\"message\":\"\",\"title\":\"\"},\"blocked_versions\":[],\"cache_ttl_secs\":86400,\"disabled_features\":[],\"enabled\":true,\"expires_at\":1828611783,\"issued_at\":1797079765,\"min_version\":\"1.2.0\",\"reason\":\"\",\"refresh_interval_secs\":300,\"seq\":7}",
+  "sig": "28c0516b164f755824aefcaea9561cdc98763909ea27369b24350db2213baab65f68531a7f39f63e699c87a273c11d93dfb5f7704439d9664608df1d7852a006"
 }
