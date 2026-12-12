@@ -19,10 +19,18 @@ jobs:
       - name: Update module.prop version info
         run: |
           SHORT_HASH=$(git rev-parse --short HEAD)
-          TODAY=$(TZ='Asia/Shanghai' date +%Y%m%d)
           TAG_NAME="${GITHUB_REF_NAME}"
+          if [[ "$TAG_NAME" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+            MAJOR=$((10#${BASH_REMATCH[1]}))
+            MINOR=$((10#${BASH_REMATCH[2]}))
+            PATCH=$((10#${BASH_REMATCH[3]}))
+            VERSION_CODE=$((100000000 + MAJOR * 10000 + MINOR * 100 + PATCH))
+          else
+            VERSION_CODE=$(TZ='Asia/Shanghai' date +%Y%m%d)
+          fi
+          echo "VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
           sed -i "s/^version=.*/version=${TAG_NAME} (${SHORT_HASH}-release)/" module/module.prop
-          sed -i "s/^versionCode=.*/versionCode=${TODAY}/" module/module.prop
+          sed -i "s/^versionCode=.*/versionCode=${VERSION_CODE}/" module/module.prop
 
       - name: Setup Android NDK
         uses: nttld/setup-ndk@v1
@@ -65,10 +73,40 @@ jobs:
       - name: Build MorphKit
         run: |
           cargo run --package xtask -- build -r
-          cp "output/morph_kit-(release).zip" "output/MorphKit-${GITHUB_REF_NAME}-release.zip"
+          ZIP_NAME="MorphKit-${GITHUB_REF_NAME}-release.zip"
+          cp "output/morph_kit-(release).zip" "output/${ZIP_NAME}"
+          ZIP_SHA256=$(sha256sum "output/${ZIP_NAME}" | awk '{print $1}')
+          python3 - <<PY
+          import json, os, re
+          tag = os.environ["GITHUB_REF_NAME"]
+          ver_code = int(os.environ["VERSION_CODE"])
+          sha256 = "${ZIP_SHA256}"
+          notes = f"MorphKit {tag} 模块更新"
+          try:
+              text = open("docs/CHANGELOG.md", encoding="utf-8").read()
+              ver = tag.lstrip("v")
+              m = re.search(rf"^##\s+\[?v?{re.escape(ver)}\]?.*?\n(.*?)(?=\n##\s+|\Z)", text, re.S | re.M)
+              if m:
+                  notes = m.group(1).strip()
+          except Exception:
+              pass
+          manifest = {
+              "version": tag,
+              "versionCode": ver_code,
+              "zipUrl": f"https://github.com/wbsian/MorphKit/releases/download/{tag}/MorphKit-{tag}-release.zip",
+              "changelog": "https://raw.githubusercontent.com/wbsian/MorphKit/main/docs/CHANGELOG.md",
+              "sha256": sha256,
+              "notes": notes,
+          }
+          with open("output/update.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PY
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: output/MorphKit-${{ github.ref_name }}-release.zip
+          files: |
+            output/MorphKit-${{ github.ref_name }}-release.zip
+            output/update.json
           generate_release_notes: true

@@ -1,5 +1,9 @@
 # 📝 Changelog
 
+## ⬆️[MorphKit v1.2.3] - 2026-12-12
+- **Dual-Layer In-Module Updater**: Added Root Manager `updateJson` support plus an in-WebUI updater (parallel multi-mirror checks, SHA-256 verification, 1-click flash via `ksud`/`apd`/`magisk` with automatic config preservation, and `version_blocked` lock-screen upgrade)
+- **WebUI, Companion & Admin Console Fixes**: Fixed duplicate Device ID row, 0s live-mode re-verify flash-lock, mirror cache-busting & 512 KB cap, Admin Console allowlist unblock / hash-only edit / Windows exclusive port bind, and `.bat` UTF-8 launcher
+
 ## ⬆️[MorphKit v1.2.2] - 2026-12-12
 - **Persistent Device Roster & Quick Controls**: Admin Console now keeps a local device roster with batch import, status filters, and 1-click Block/Unblock + Push controls
 - **0s Live Mode & Lock Gate Fixes**: Fixed post-unlock ResizeObserver measurement, stale snapshot flash-unlock, and 0s live-mode foreground window alignment

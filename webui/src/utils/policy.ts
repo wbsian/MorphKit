@@ -28,8 +28,8 @@ export async function loadPolicyStatus(): Promise<PolicyStatusSnapshot | null> {
       live_mode: false,
       device_expires_at: 0,
       seq: 1,
-      min_version: '1.2.1',
-      current_version: '1.2.1',
+      min_version: '1.2.3',
+      current_version: '1.2.3',
       last_sync_at: now,
       last_attempt_at: now,
       sync_gen: 1,
@@ -80,7 +80,7 @@ export async function requestPolicyRefresh(): Promise<PolicyRefreshResult> {
     }
   }
 
-  for (let i = 0; i < 30; i += 1) {
+  for (let i = 0; i < 36; i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 500))
     const next = await loadPolicyStatus()
     if (!next) continue

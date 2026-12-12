@@ -81,8 +81,15 @@ test('loadConfig failure blocks saveConfig and does not overwrite valid backup (
   store.confirmRecoveredOverwrite()
   assert.equal(store.canSaveConfig, true)
 
-  // Locked policy must block saveConfig(update)
   const policyStore = usePolicyStore()
+  // In 0s live mode, re-verifying an already-unlocked session must NOT flash-lock
+  policyStore.status = { ...policyStore.status!, allowed: true, state: 'active', cache_ttl_secs: 0 }
+  policyStore.liveVerifiedInSession = true
+  policyStore.verifying = true
+  assert.equal(policyStore.isLocked, false)
+  policyStore.verifying = false
+
+  // Locked policy must block saveConfig(update)
   policyStore.status = { ...policyStore.status!, allowed: false, state: 'device_blocked' }
   await assert.rejects(() => store.saveConfig(() => store.setTemplate('X', { model: 'Y' })))
 })

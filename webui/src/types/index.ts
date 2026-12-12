@@ -168,3 +168,15 @@ export interface Settings {
   language: 'system' | 'zh' | 'en' | 'tr'
   showSystemApps: boolean
 }
+
+export interface ModuleUpdateInfo {
+  version: string
+  versionCode: number
+  zipUrl: string
+  mirrors?: string[]
+  changelog?: string
+  notes?: string
+  sha256?: string
+}
+
+export type UpdateInstallStage = 'downloading' | 'verifying' | 'installing'

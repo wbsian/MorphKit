@@ -44,14 +44,14 @@
 
 ## WebUI 功能一览
 
-- **状态概览**：展示模块版本、构建标识、核心能力标签及已伪装应用 / 模板统计，支持远程公告横幅、实时策略状态徽章与一键同步触发，以及异常/备份恢复态全局顶部保护横幅
+- **状态概览**：展示模块版本、构建标识、核心能力标签及已伪装应用 / 模板统计，支持远程公告横幅、实时策略状态徽章与一键同步触发、模块内检查更新（SHA-256 校验 + 一键刷入），以及异常/备份恢复态全局顶部保护横幅
 - **模板管理**：新建、编辑、删除与 TOML 顺序保持导入导出机型模板；内置 916 款全量离线机型库（分类/品牌筛选、0ms 即时搜索、已导入标记与一键覆盖导入）；自动检测多模板重复包名冲突
 - **应用管理**：展示已安装应用（含系统应用与多用户分身）及当前生效范围；支持绑定模板、单应用独立覆写字段与一键清理目标应用本地数据
 - **模块设置**：深浅色主题与多语言切换、纯前端旧模块 ZIP / `system.prop` 模板转换、调试日志开关与一键重置配置
 
 ## 安装与使用
 
-1. 前往本仓库 [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) 页面下载最新版本的 `MorphKit-v1.2.2-release.zip`（开发构建也可在 [Actions](https://github.com/wbsian/MorphKit/actions/workflows/build.yml) 获取）。
+1. 前往本仓库 [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) 页面下载最新版本的 `MorphKit-v1.2.3-release.zip`（开发构建也可在 [Actions](https://github.com/wbsian/MorphKit/actions/workflows/build.yml) 获取）。
 2. 在 **KernelSU / SukiSU / APatch / Magisk（需开启 ZygiskNext / ReZygisk）** 中刷入模块压缩包并重启设备。
 3. 在管理器中打开 **MorphKit WebUI**：
    - 在 **模板** 页从内置机型库导入或新建机型模板；
@@ -85,7 +85,8 @@ device = "haotian"
 
 - `tools/sync_templates.py`：一键同步上游模板库到离线 `builtinTemplates.json`
 - `tools/policy_admin.py`：离线 Ed25519 策略签名与验签工具
-- `cd webui && npm test`：运行 7 组 WebUI 自动化回归测试
+- `tools/启动管理后台.bat`：本地管理员策略与设备列表可视化控制台
+- `cd webui && npm test`：运行自动化回归测试
 
 ## 常见问题
 

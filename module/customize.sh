@@ -43,6 +43,7 @@ check_zygisk
 
 CONFIG_DIR="/data/adb/morph_kit/config"
 CONFIG_FILE="$CONFIG_DIR/config.toml"
+KEEP_CONFIG_FLAG="/data/adb/morph_kit/cache/.keep_config"
 
 chooseport() {
     local deadline=$(($(date +%s) + 10))
@@ -65,21 +66,27 @@ chmod 755 "$CONFIG_DIR"
 SHOULD_COPY_CONFIG=true
 
 if [ -f "$CONFIG_FILE" ]; then
-    tr_print "- 检测到已有配置文件" "- Existing config file detected"
-    tr_print "- 请选择配置文件处理方式：" "- Choose how to handle config:"
-    tr_print "  [音量+] 使用模块默认配置（备份原有配置）" "  [Vol+] Use default config (backup existing)"
-    tr_print "  [音量-] 使用现有配置" "  [Vol-] Keep existing config"
-    tr_print "- 10秒内未选择将保留现有配置" "- Existing config will be kept if no choice within 10s"
-
-    if chooseport; then
-        tr_print "- 已选择：使用模块默认配置" "- Selected: use default config"
-        BACKUP_FILE="$CONFIG_DIR/$(date +%Y%m%d_%H%M%S)_config.toml.bak"
-        tr_print "- 备份旧配置到: $BACKUP_FILE" "- Backup saved to: $BACKUP_FILE"
-        cp -f "$CONFIG_FILE" "$BACKUP_FILE"
-        chmod 644 "$CONFIG_FILE" "$BACKUP_FILE"
-    else
-        tr_print "- 已选择：使用现有配置" "- Selected: keep existing config"
+    if [ -f "$KEEP_CONFIG_FLAG" ] || [ "${MORPHKIT_KEEP_CONFIG:-0}" = "1" ]; then
+        rm -f "$KEEP_CONFIG_FLAG"
+        tr_print "- 在线更新：自动保留现有配置" "- In-app update: keeping existing config"
         SHOULD_COPY_CONFIG=false
+    else
+        tr_print "- 检测到已有配置文件" "- Existing config file detected"
+        tr_print "- 请选择配置文件处理方式：" "- Choose how to handle config:"
+        tr_print "  [音量+] 使用模块默认配置（备份原有配置）" "  [Vol+] Use default config (backup existing)"
+        tr_print "  [音量-] 使用现有配置" "  [Vol-] Keep existing config"
+        tr_print "- 10秒内未选择将保留现有配置" "- Existing config will be kept if no choice within 10s"
+
+        if chooseport; then
+            tr_print "- 已选择：使用模块默认配置" "- Selected: use default config"
+            BACKUP_FILE="$CONFIG_DIR/$(date +%Y%m%d_%H%M%S)_config.toml.bak"
+            tr_print "- 备份旧配置到: $BACKUP_FILE" "- Backup saved to: $BACKUP_FILE"
+            cp -f "$CONFIG_FILE" "$BACKUP_FILE"
+            chmod 644 "$CONFIG_FILE" "$BACKUP_FILE"
+        else
+            tr_print "- 已选择：使用现有配置" "- Selected: keep existing config"
+            SHOULD_COPY_CONFIG=false
+        fi
     fi
 fi
 

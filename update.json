@@ -1,0 +1,7 @@
+{
+  "version": "v1.2.3",
+  "versionCode": 100010203,
+  "zipUrl": "https://github.com/wbsian/MorphKit/releases/download/v1.2.3/MorphKit-v1.2.3-release.zip",
+  "changelog": "https://raw.githubusercontent.com/wbsian/MorphKit/main/docs/CHANGELOG.md",
+  "notes": "新增模块内更新功能（Root 管理器 updateJson + WebUI 多源检查、SHA-256 校验、一键刷入与自动保留配置）；修复重复设备 ID 展示、0 秒实时模式闪锁、管理后台白名单解封与 Windows 端口冲突等稳定性问题。"
+}

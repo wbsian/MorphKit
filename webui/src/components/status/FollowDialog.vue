@@ -85,7 +85,7 @@ import {
   MODULE_UPSTREAM_URL,
 } from '../../constants/module'
 import { useI18n } from '../../utils/i18n'
-import { execCommand } from '../../utils/ksu'
+import { openExternalUrl } from '../../utils/policy'
 
 const props = defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
@@ -95,18 +95,6 @@ const visible = computed({
   get: () => props.modelValue,
   set: (value: boolean) => emit('update:modelValue', value),
 })
-
-function quoteShellArg(value: string) {
-  return `'${value.replace(/'/g, "'\\''")}'`
-}
-
-async function openExternalUrl(url: string) {
-  try {
-    await execCommand(`am start -a android.intent.action.VIEW -d ${quoteShellArg(url)}`)
-  } catch {
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
-}
 </script>
 
 <style scoped>

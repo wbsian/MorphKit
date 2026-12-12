@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import secrets
+import socket
 import subprocess
 import sys
 import time
@@ -57,10 +59,12 @@ def _load_devices_meta() -> dict[str, Any]:
 
 
 def _save_devices_meta(meta: dict[str, Any]) -> None:
-    DEVICES_META_PATH.write_text(
+    tmp_path = DEVICES_META_PATH.with_suffix(".json.tmp")
+    tmp_path.write_text(
         json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    os.replace(tmp_path, DEVICES_META_PATH)
 
 
 def build_state_snapshot() -> dict[str, Any]:
@@ -253,6 +257,15 @@ def make_handler(csrf_token: str) -> type[BaseHTTPRequestHandler]:
     return AdminHandler
 
 
+class ExclusiveThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def server_bind(self) -> None:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="MorphKit 本地管理员策略控制台")
     parser.add_argument("--port", type=int, default=18420)
@@ -262,9 +275,9 @@ def main() -> int:
     token = secrets.token_hex(24)
     handler = make_handler(token)
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
+        server = ExclusiveThreadingHTTPServer(("127.0.0.1", args.port), handler)
     except OSError:
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server = ExclusiveThreadingHTTPServer(("127.0.0.1", 0), handler)
 
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}/"

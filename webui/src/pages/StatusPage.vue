@@ -146,25 +146,6 @@
 
       <div class="info-row">
         <div class="info-row-left">
-          <span class="info-icon-pill"><Fingerprint :size="17" /></span>
-          <div class="info-text">
-            <span class="info-title">{{ t('status.policy.device_id') }}</span>
-            <span class="info-sub mono">{{ policyStore.deviceId || '--' }}</span>
-          </div>
-        </div>
-        <button
-          v-if="policyStore.deviceId"
-          type="button"
-          class="policy-refresh-btn"
-          :title="t('status.policy.copy_device_id')"
-          @click="copyDeviceId"
-        >
-          <Copy :size="14" />
-        </button>
-      </div>
-
-      <div class="info-row">
-        <div class="info-row-left">
           <span class="info-icon-pill"><Radio :size="17" /></span>
           <div class="info-text">
             <span class="info-title">{{ t('status.policy.title') }}</span>
@@ -192,6 +173,23 @@
         </div>
       </div>
 
+      <button type="button" class="info-row info-row--clickable" @click="handleCheckUpdate">
+        <div class="info-row-left">
+          <span class="info-icon-pill info-icon-pill--primary"><ArrowUpCircle :size="17" /></span>
+          <div class="info-text">
+            <span class="info-title">{{ t('status.update.row_title') }}</span>
+            <span class="info-sub">{{ updateSubtitle }}</span>
+          </div>
+        </div>
+        <div class="policy-row-right">
+          <span v-if="updaterStore.hasUpdate" class="policy-pill policy-pill--ok">
+            {{ t('status.update.badge_new') }}
+          </span>
+          <RefreshCw v-else-if="updaterStore.status === 'checking'" :size="15" class="spin-icon" />
+          <ChevronRight v-else :size="16" class="row-arrow" />
+        </div>
+      </button>
+
       <button
         type="button"
         class="info-row info-row--clickable"
@@ -213,8 +211,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onActivated, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, inject, onMounted, ref, watch } from 'vue'
 import {
+  ArrowUpCircle,
   ChevronRight,
   Copy,
   Cpu,
@@ -241,12 +240,14 @@ import {
 import type { PageId } from '../stores/navigation'
 import { useConfigStore } from '../stores/config'
 import { usePolicyStore } from '../stores/policy'
+import { useUpdaterStore } from '../stores/updater'
 import { useI18n } from '../utils/i18n'
 
 const FollowDialog = defineAsyncComponent(() => import('../components/status/FollowDialog.vue'))
 
 const configStore = useConfigStore()
 const policyStore = usePolicyStore()
+const updaterStore = useUpdaterStore()
 const { t } = useI18n()
 const navigateToPage = inject(NAVIGATE_TO_PAGE_KEY, undefined)
 const followDialogVisible = ref(false)
@@ -318,10 +319,40 @@ async function handleAnnouncementAction() {
   }
 }
 
-onMounted(() => {
-  void refreshPolicySnapshot()
+const updateSubtitle = computed(() => {
+  if (updaterStore.status === 'checking') return t('status.update.checking')
+  if (updaterStore.hasUpdate && updaterStore.latest) {
+    return t('status.update.available_desc', { version: updaterStore.latest.version })
+  }
+  if (updaterStore.status === 'up_to_date') return t('status.update.up_to_date')
+  return t('status.update.tap_to_check')
 })
-onActivated(() => {
+
+async function handleCheckUpdate() {
+  if (updaterStore.hasUpdate && updaterStore.latest) {
+    updaterStore.dialogVisible = true
+    return
+  }
+  const found = await updaterStore.checkForUpdates({ openDialogIfAvailable: true })
+  if (found) return
+  if (updaterStore.status === 'up_to_date') {
+    toast(t('status.update.up_to_date'))
+  } else if (updaterStore.status === 'error') {
+    toast(t('status.update.check_failed', { error: updaterStore.error || 'unknown' }))
+  }
+}
+
+watch(
+  () => configStore.moduleMetaReady,
+  (ready) => {
+    if (ready) {
+      void updaterStore.autoCheckOnce()
+    }
+  },
+  { immediate: true }
+)
+
+onMounted(() => {
   void refreshPolicySnapshot()
 })
 

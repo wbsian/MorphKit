@@ -446,6 +446,7 @@
     let devicesMeta = {};
     let devFilter = 'all';
     let publishing = false;
+    let editingHash = null;
 
     const $ = (id) => document.getElementById(id);
     function esc(s) {
@@ -591,6 +592,13 @@
         const statusText = status === 'block' ? '已封禁' : status === 'allow' ? '白名单' : status === 'override' ? '定制' : '正常放行';
         const feats = rule?.disabled_features?.length ? ` · 禁用: ${rule.disabled_features.join(', ')}` : '';
         const annTag = rule?.announcement?.title || rule?.announcement?.message ? ' · 含专属公告' : '';
+        let expTag = '';
+        if (rule?.expires_at > 0) {
+          const nowSec = Math.floor(Date.now() / 1000);
+          expTag = rule.expires_at < nowSec
+            ? ' · 已过期'
+            : ` · 有效期至 ${new Date(rule.expires_at * 1000).toLocaleString()}`;
+        }
 
         const card = document.createElement('div');
         card.className = `device-card ${status === 'block' ? 'is-blocked' : ''}`;
@@ -601,7 +609,7 @@
               <span class="device-id" title="点击复制设备 ID">${esc(label)}</span>
               <span class="badge ${badgeCls}">${statusText}</span>
             </div>
-            <div class="device-sub mono">hash: ${esc(hash)}${rule?.reason ? ` · 原因: ${esc(rule.reason)}` : ''}${esc(feats)}${esc(annTag)}</div>
+            <div class="device-sub mono">hash: ${esc(hash)}${rule?.reason ? ` · 原因: ${esc(rule.reason)}` : ''}${esc(feats)}${esc(annTag)}${esc(expTag)}</div>
           </div>
           <div class="row">
             ${status === 'block'
@@ -636,7 +644,17 @@
               renderPreview();
               if (act === 'block-push') await publish(true);
             } else if (act === 'unblock' || act === 'unblock-push') {
-              delete payload.device_rules[hash];
+              if (payload.access_mode === 'allowlist') {
+                payload.device_rules[hash] = {
+                  action: 'allow',
+                  reason: '',
+                  expires_at: 0,
+                  disabled_features: rule?.disabled_features || [],
+                  announcement: rule?.announcement || { title: '', message: '', level: 'info', action_label: '', action_url: '' },
+                };
+              } else {
+                delete payload.device_rules[hash];
+              }
               renderDevices();
               renderPreview();
               if (act === 'unblock-push') await publish(true);
@@ -651,17 +669,24 @@
               renderDevices();
               renderPreview();
             } else if (act === 'edit') {
+              editingHash = hash;
               $('devIdInput').value = meta.device_id || '';
               $('devNoteInput').value = meta.note || '';
               $('devActionInput').value = rule ? rule.action : 'none';
               $('devReasonInput').value = rule?.reason || '';
-              $('devHoursInput').value = rule?.expires_at ? Math.max(1, Math.round((rule.expires_at - Math.floor(Date.now() / 1000)) / 3600)) : 0;
+              if (rule?.expires_at > 0) {
+                const rem = rule.expires_at - Math.floor(Date.now() / 1000);
+                $('devHoursInput').value = rem > 0 ? Math.max(1, Math.round(rem / 3600)) : 0;
+              } else {
+                $('devHoursInput').value = 0;
+              }
               $('devFeatResetprop').checked = Boolean(rule?.disabled_features?.includes('companion_resetprop'));
               $('devFeatDpi').checked = Boolean(rule?.disabled_features?.includes('dpi'));
               $('devAnnTitle').value = rule?.announcement?.title || '';
               $('devAnnMsg').value = rule?.announcement?.message || '';
               $('devIdInput').focus();
             } else if (act === 'del') {
+              if (editingHash === hash) editingHash = null;
               delete payload.device_rules[hash];
               delete devicesMeta[hash];
               await api('/api/devices/save', { devices_meta: devicesMeta }).catch(() => {});
@@ -714,10 +739,15 @@
 
     $('btnAddDevice').onclick = async () => {
       const devId = $('devIdInput').value.trim().toUpperCase();
-      if (!devId) return showToast('请输入设备 ID');
+      if (!devId && !editingHash) return showToast('请输入设备 ID');
       try {
-        const res = await api('/api/hash-device', { device_id: devId });
-        const hash = res.device_hash;
+        let hash = editingHash;
+        let canonicalDevId = devId;
+        if (devId) {
+          const res = await api('/api/hash-device', { device_id: devId });
+          hash = res.device_hash;
+          canonicalDevId = res.device_id;
+        }
         const action = $('devActionInput').value;
         const hours = Math.max(0, parseInt($('devHoursInput').value || '0', 10) || 0);
         const feats = [];
@@ -741,13 +771,24 @@
             },
           };
         }
-        devicesMeta[hash] = { device_id: res.device_id, note: $('devNoteInput').value.trim(), updated_at: Math.floor(Date.now() / 1000) };
-        await api('/api/devices/save', { devices_meta: devicesMeta });
+        if (canonicalDevId || $('devNoteInput').value.trim() || devicesMeta[hash]) {
+          devicesMeta[hash] = {
+            device_id: canonicalDevId || devicesMeta[hash]?.device_id || '',
+            note: $('devNoteInput').value.trim(),
+            updated_at: Math.floor(Date.now() / 1000),
+          };
+          await api('/api/devices/save', { devices_meta: devicesMeta });
+        }
+        editingHash = null;
         $('devIdInput').value = '';
         $('devNoteInput').value = '';
+        $('devActionInput').value = 'none';
+        $('devHoursInput').value = 0;
         $('devReasonInput').value = '';
         $('devAnnTitle').value = '';
         $('devAnnMsg').value = '';
+        $('devFeatResetprop').checked = false;
+        $('devFeatDpi').checked = false;
         renderDevices();
         renderPreview();
         showToast('已保存到设备列表');
@@ -795,11 +836,16 @@
     }
 
     (async () => {
-      stateData = await api('/api/state');
-      payload = stateData.payload;
-      devicesMeta = stateData.devices_meta || {};
-      syncFormFromPayload();
-      updateMeta();
+      try {
+        stateData = await api('/api/state');
+        payload = stateData.payload;
+        devicesMeta = stateData.devices_meta || {};
+        syncFormFromPayload();
+        updateMeta();
+      } catch (e) {
+        $('railMeta').innerHTML = `<div class="badge err">加载失败: ${esc(e.message)}</div>`;
+        showToast('初始化失败: ' + e.message);
+      }
     })();
   </script>
 </body>

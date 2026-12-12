@@ -20,6 +20,19 @@ export const MODULE_CONFIG_PATH = `${MODULE_CONFIG_DIR}/config.toml`
 export const MODULE_POLICY_DIR = `${MODULE_DATA_DIR}/policy`
 export const MODULE_POLICY_STATUS_PATH = `${MODULE_POLICY_DIR}/status.json`
 export const MODULE_POLICY_TRIGGER_PATH = `${MODULE_POLICY_DIR}/refresh.trigger`
+export const MODULE_UPDATE_CACHE_DIR = `${MODULE_DATA_DIR}/cache`
+export const MODULE_UPDATE_ZIP_PATH = `${MODULE_UPDATE_CACHE_DIR}/update.zip`
+export const MODULE_UPDATE_KEEP_CONFIG_FLAG = `${MODULE_UPDATE_CACHE_DIR}/.keep_config`
+
+export const MODULE_UPDATE_MANIFEST_URLS = [
+  'https://raw.githubusercontent.com/wbsian/MorphKit/main/update.json',
+  'https://cdn.jsdelivr.net/gh/wbsian/MorphKit@main/update.json',
+  'https://fastly.jsdelivr.net/gh/wbsian/MorphKit@main/update.json',
+  'https://github.com/wbsian/MorphKit/releases/latest/download/update.json',
+] as const
+
+export const MODULE_LATEST_RELEASE_API =
+  'https://api.github.com/repos/wbsian/MorphKit/releases/latest'
 
 export const MODULE_PROP_FALLBACK_PATHS = [
   `/data/adb/modules/${MODULE_ID}/module.prop`,

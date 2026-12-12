@@ -49,8 +49,26 @@
             policyStore.verifying ? t('status.policy.syncing') : t('status.policy.verify_now')
           }}</span>
         </button>
+
+        <button
+          v-if="policyStore.status?.state === 'version_blocked'"
+          type="button"
+          class="policy-lock-verify-btn"
+          style="margin-top: 0.5rem"
+          :disabled="updaterStore.status === 'checking'"
+          @click="handleLockCheckUpdate"
+        >
+          <ArrowUpCircle :size="16" />
+          <span>{{
+            updaterStore.status === 'checking'
+              ? t('status.update.checking')
+              : t('status.update.lock_upgrade_btn')
+          }}</span>
+        </button>
       </div>
     </div>
+
+    <UpdateDialog v-if="updaterStore.dialogVisible" v-model="updaterStore.dialogVisible" />
 
     <main v-if="!policyStore.isLocked" class="main-content">
       <div
@@ -171,15 +189,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  onMounted,
+  onUnmounted,
+  provide,
+  ref,
+  watch,
+} from 'vue'
 import { useSettingsStore } from './stores/settings'
 import { useConfigStore } from './stores/config'
 import { usePolicyStore } from './stores/policy'
+import { useUpdaterStore } from './stores/updater'
 import { applyThemeToDocument } from './utils/theme'
 import { useI18n } from './utils/i18n'
 import { useLazyMessageBox } from './utils/elementPlus'
 import { copyTextToClipboard } from './utils/templateTransfer'
-import { Copy, RefreshCw, ShieldAlert } from '@lucide/vue'
+import { ArrowUpCircle, Copy, RefreshCw, ShieldAlert } from '@lucide/vue'
 import { toast } from 'kernelsu-alt'
 import { NAVIGATE_TO_PAGE_KEY } from './constants/module'
 import { usePageNavigation, PAGE_INDEX_BY_ID } from './composables/usePageNavigation'
@@ -212,6 +241,8 @@ const searchKeyboardHeight = ref<number | null>(null)
 const settingsStore = useSettingsStore()
 const configStore = useConfigStore()
 const policyStore = usePolicyStore()
+const updaterStore = useUpdaterStore()
+const UpdateDialog = defineAsyncComponent(() => import('./components/status/UpdateDialog.vue'))
 const { t, locale } = useI18n()
 const getMessageBox = useLazyMessageBox()
 
@@ -244,6 +275,19 @@ async function handleLockVerify() {
     toast(t('status.policy.sync_timeout'))
   } else if (res.outcome === 'trigger_error') {
     toast(t('status.policy.trigger_failed', { error: res.error || 'unknown' }))
+  }
+}
+
+async function handleLockCheckUpdate() {
+  const found = await updaterStore.checkForUpdates({
+    openDialogIfAvailable: true,
+    forceOpenOnBlocked: true,
+  })
+  if (found) return
+  if (updaterStore.status === 'up_to_date') {
+    toast(t('status.update.up_to_date'))
+  } else if (updaterStore.status === 'error') {
+    toast(t('status.update.check_failed', { error: updaterStore.error || 'unknown' }))
   }
 }
 

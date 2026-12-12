@@ -693,16 +693,19 @@ fn fetch_remote_envelope(min_seq: u64) -> anyhow::Result<(PolicyEnvelope, Policy
     let urls = decode_mirror_urls();
     let mut last_err: Option<anyhow::Error> = None;
 
+    let now = now_secs();
     for url in urls {
+        let sep = if url.contains('?') { '&' } else { '?' };
+        let req_url = format!("{url}{sep}_t={now}");
         match agent
-            .get(&url)
-            .set("User-Agent", "MorphKit/1.2")
+            .get(&req_url)
+            .set("User-Agent", concat!("MorphKit/", env!("CARGO_PKG_VERSION")))
             .set("Cache-Control", "no-cache")
             .call()
         {
             Ok(resp) => {
                 let mut body = String::new();
-                if let Err(e) = resp.into_reader().take(64 * 1024).read_to_string(&mut body) {
+                if let Err(e) = resp.into_reader().take(512 * 1024).read_to_string(&mut body) {
                     last_err = Some(anyhow::anyhow!("{url}: read failed: {e}"));
                     continue;
                 }

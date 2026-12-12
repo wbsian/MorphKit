@@ -179,7 +179,7 @@ def _default_payload() -> dict[str, Any]:
         "refresh_interval_secs": 60,
         "enabled": True,
         "access_mode": "blocklist",
-        "min_version": "1.2.1",
+        "min_version": "1.2.3",
         "blocked_versions": [],
         "disabled_features": [],
         "reason": "",

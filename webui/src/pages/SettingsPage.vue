@@ -160,7 +160,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onActivated } from 'vue'
+import { ref, computed } from 'vue'
 import { Moon, Globe, Bug, FileUp, Trash2 } from '@lucide/vue'
 import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
@@ -177,8 +177,14 @@ const configStore = useConfigStore()
 const settingsStore = useSettingsStore()
 const { t } = useI18n()
 
-const currentTheme = ref(settingsStore.theme)
-const currentLanguage = ref(settingsStore.language)
+const currentTheme = computed({
+  get: () => settingsStore.theme,
+  set: (value: 'system' | 'light' | 'dark') => settingsStore.setTheme(value),
+})
+const currentLanguage = computed({
+  get: () => settingsStore.language,
+  set: (value: 'system' | 'zh' | 'en' | 'tr') => settingsStore.setLanguage(value),
+})
 
 const convertDialogVisible = ref(false)
 const converting = ref(false)
@@ -337,12 +343,7 @@ async function saveConvertedTemplate() {
   }
 }
 
-// 监听配置变化（只创建一次监听器）
-// KeepAlive 激活时同步最新配置
-onActivated(() => {
-  currentTheme.value = settingsStore.theme
-  currentLanguage.value = settingsStore.language
-})
+// KeepAlive 无需手动同步，currentTheme/currentLanguage 已直接绑定 store computed
 </script>
 
 <style scoped>

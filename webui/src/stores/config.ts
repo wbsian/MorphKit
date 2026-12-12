@@ -43,6 +43,7 @@ export const useConfigStore = defineStore('config', () => {
   const config = ref<Config>({})
   // 未知时留空，由 UI 渲染成 `--`（避免把"没读到"显示成假的 0.0.0）
   const moduleVersion = ref('')
+  const moduleVersionCode = ref(0)
   const moduleAuthor = ref(MODULE_DEFAULT_AUTHOR)
   const loading = ref(false)
   const saving = ref(false)
@@ -252,9 +253,13 @@ export const useConfigStore = defineStore('config', () => {
     // 首选宿主直供的 `ksu.moduleInfo()`：不依赖文件读写、也不依赖模块目录名。
     const moduleInfo = getModuleInfo()
     let version = (moduleInfo?.version || '').trim()
+    let versionCode =
+      typeof moduleInfo?.versionCode === 'number' && Number.isFinite(moduleInfo.versionCode)
+        ? moduleInfo.versionCode
+        : 0
     let author = (moduleInfo?.author || '').trim()
 
-    if (!version || !author) {
+    if (!version || !author || !versionCode) {
       const candidates: string[] = []
       if (moduleInfo?.moduleDir) {
         candidates.push(`${moduleInfo.moduleDir.replace(/\/+$/, '')}/module.prop`)
@@ -266,8 +271,12 @@ export const useConfigStore = defineStore('config', () => {
           const content = await readFile(path)
           if (!content) continue
           if (!version) version = parseModulePropValue(content, 'version')
+          if (!versionCode) {
+            const parsedCode = Number.parseInt(parseModulePropValue(content, 'versionCode'), 10)
+            if (Number.isFinite(parsedCode) && parsedCode > 0) versionCode = parsedCode
+          }
           if (!author) author = parseModulePropValue(content, 'author')
-          if (version && author) break
+          if (version && author && versionCode) break
         } catch {
           // 该路径不可读（不存在 / 无权限），继续尝试下一个
         }
@@ -276,6 +285,9 @@ export const useConfigStore = defineStore('config', () => {
 
     if (version) {
       moduleVersion.value = version
+    }
+    if (versionCode > 0) {
+      moduleVersionCode.value = versionCode
     }
     if (author) {
       moduleAuthor.value = author
@@ -531,6 +543,7 @@ export const useConfigStore = defineStore('config', () => {
   return {
     config,
     moduleVersion,
+    moduleVersionCode,
     moduleAuthor,
     loading,
     saving,

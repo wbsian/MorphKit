@@ -25,7 +25,6 @@ export const usePolicyStore = defineStore('policy', () => {
     }
     if (status.value.cache_ttl_secs === 0) {
       return (
-        verifying.value ||
         !liveVerifiedInSession.value ||
         Boolean(lastError.value) ||
         Boolean(status.value.last_sync_error)
@@ -55,30 +54,36 @@ export const usePolicyStore = defineStore('policy', () => {
     }
   }
 
+  let verifyPromise: Promise<PolicyRefreshResult> | null = null
+
   async function verifyNow(): Promise<PolicyRefreshResult> {
-    if (verifying.value) {
-      return { status: status.value, outcome: 'timeout' }
+    if (verifyPromise) {
+      return verifyPromise
     }
     verifying.value = true
     lastError.value = ''
-    try {
-      const res = await requestPolicyRefresh()
-      if (res.status) {
-        status.value = res.status
-      }
-      if (res.outcome === 'updated' && res.status?.allowed && !res.status.last_sync_error) {
-        liveVerifiedInSession.value = true
-      } else {
-        liveVerifiedInSession.value = false
-        if (res.outcome === 'failed' || res.outcome === 'trigger_error') {
-          lastError.value = res.error || ''
+    verifyPromise = (async () => {
+      try {
+        const res = await requestPolicyRefresh()
+        if (res.status) {
+          status.value = res.status
         }
+        if (res.outcome === 'updated' && res.status?.allowed && !res.status.last_sync_error) {
+          liveVerifiedInSession.value = true
+        } else {
+          liveVerifiedInSession.value = false
+          if (res.outcome === 'failed' || res.outcome === 'trigger_error') {
+            lastError.value = res.error || ''
+          }
+        }
+        initialized.value = true
+        return res
+      } finally {
+        verifying.value = false
+        verifyPromise = null
       }
-      initialized.value = true
-      return res
-    } finally {
-      verifying.value = false
-    }
+    })()
+    return verifyPromise
   }
 
   async function refreshOnOpen(): Promise<void> {
@@ -91,7 +96,9 @@ export const usePolicyStore = defineStore('policy', () => {
       (snap.cache_ttl_secs > 0 && now - snap.last_sync_at > snap.cache_ttl_secs)
 
     if (needsVerify) {
-      liveVerifiedInSession.value = false
+      if (!liveVerifiedInSession.value) {
+        liveVerifiedInSession.value = false
+      }
       await verifyNow()
     }
   }
