@@ -1,4 +1,4 @@
 {
-  "payload": "{\"announcement\":{\"action_label\":\"\",\"action_url\":\"\",\"level\":\"info\",\"message\":\"\",\"title\":\"\"},\"blocked_versions\":[],\"cache_ttl_secs\":86400,\"disabled_features\":[],\"enabled\":true,\"expires_at\":1828611783,\"issued_at\":1797079765,\"min_version\":\"1.2.0\",\"reason\":\"\",\"refresh_interval_secs\":300,\"seq\":7}",
-  "sig": "28c0516b164f755824aefcaea9561cdc98763909ea27369b24350db2213baab65f68531a7f39f63e699c87a273c11d93dfb5f7704439d9664608df1d7852a006"
+  "payload": "{\"access_mode\":\"blocklist\",\"announcement\":{\"action_label\":\"\",\"action_url\":\"\",\"level\":\"info\",\"message\":\"\",\"title\":\"\"},\"blocked_versions\":[],\"cache_ttl_secs\":0,\"device_rules\":{},\"disabled_features\":[],\"enabled\":true,\"expires_at\":1828611783,\"issued_at\":1797080036,\"min_version\":\"1.2.1\",\"reason\":\"\",\"refresh_interval_secs\":60,\"seq\":8}",
+  "sig": "fb11d847776198d8876ae34052171cebf0e9781b4c752338b118cc0f892b55c2699c366f6d6f992a2c6626b3f77727661a882b588e5978303bdf4b0cafa6950e"
 }

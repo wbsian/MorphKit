@@ -13,7 +13,46 @@
     :style="searchKeyboardHeight === null ? undefined : { height: `${searchKeyboardHeight}px` }"
     @focusin="syncSearchKeyboardViewport"
   >
-    <main class="main-content">
+    <div v-if="policyStore.isLocked" class="policy-lock-gate">
+      <div class="policy-lock-card">
+        <div class="policy-lock-icon">
+          <ShieldAlert :size="28" />
+        </div>
+        <h2 class="policy-lock-title">{{ lockStateTitle }}</h2>
+        <p class="policy-lock-reason">{{ lockReasonText }}</p>
+
+        <div v-if="policyStore.deviceId" class="policy-lock-device">
+          <span class="policy-lock-device-label">{{ t('status.policy.device_id') }}</span>
+          <div class="policy-lock-device-row">
+            <code class="mono">{{ policyStore.deviceId }}</code>
+            <button
+              type="button"
+              class="policy-lock-copy-btn"
+              :title="t('status.policy.copy_device_id')"
+              @click="copyLockDeviceId"
+            >
+              <Copy :size="14" />
+            </button>
+          </div>
+        </div>
+
+        <p v-if="lockNetworkError" class="policy-lock-neterr mono">{{ lockNetworkError }}</p>
+
+        <button
+          type="button"
+          class="policy-lock-verify-btn"
+          :disabled="policyStore.verifying"
+          @click="handleLockVerify"
+        >
+          <RefreshCw :size="16" :class="{ 'spin-icon': policyStore.verifying }" />
+          <span>{{
+            policyStore.verifying ? t('status.policy.syncing') : t('status.policy.verify_now')
+          }}</span>
+        </button>
+      </div>
+    </div>
+
+    <main v-if="!policyStore.isLocked" class="main-content">
       <div
         ref="pageStageRef"
         :class="['page-stage', { 'page-stage--dragging': swipe.isSwipeDragging.value }]"
@@ -105,6 +144,7 @@
     </main>
 
     <nav
+      v-if="!policyStore.isLocked"
       v-show="searchKeyboardHeight === null"
       ref="bottomNavRef"
       :class="['bottom-nav glass-effect', { 'bottom-nav--dragging': navSlider.isDragging.value }]"
@@ -134,9 +174,12 @@
 import { computed, defineComponent, h, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useSettingsStore } from './stores/settings'
 import { useConfigStore } from './stores/config'
+import { usePolicyStore } from './stores/policy'
 import { applyThemeToDocument } from './utils/theme'
 import { useI18n } from './utils/i18n'
 import { useLazyMessageBox } from './utils/elementPlus'
+import { copyTextToClipboard } from './utils/templateTransfer'
+import { Copy, RefreshCw, ShieldAlert } from '@lucide/vue'
 import { toast } from 'kernelsu-alt'
 import { NAVIGATE_TO_PAGE_KEY } from './constants/module'
 import { usePageNavigation, PAGE_INDEX_BY_ID } from './composables/usePageNavigation'
@@ -168,8 +211,54 @@ const bottomNavRef = ref<HTMLElement | null>(null)
 const searchKeyboardHeight = ref<number | null>(null)
 const settingsStore = useSettingsStore()
 const configStore = useConfigStore()
+const policyStore = usePolicyStore()
 const { t, locale } = useI18n()
 const getMessageBox = useLazyMessageBox()
+
+const lockStateTitle = computed(() => {
+  const st = policyStore.status?.state
+  if (!st) return t('status.policy.lock_title')
+  const key = `status.policy.state_${st}`
+  const translated = t(key)
+  return translated === key ? t('status.policy.lock_title') : translated
+})
+
+const lockReasonText = computed(() => {
+  if (policyStore.verifying && !policyStore.initialized) {
+    return t('status.policy.lock_checking')
+  }
+  return policyStore.status?.reason || t('status.policy.lock_offline_hint')
+})
+
+const lockNetworkError = computed(
+  () => policyStore.lastError || policyStore.status?.last_sync_error || ''
+)
+
+async function handleLockVerify() {
+  const res = await policyStore.verifyNow()
+  if (res.outcome === 'updated' && !policyStore.isLocked) {
+    toast(t('status.policy.sync_success'))
+  } else if (res.outcome === 'failed') {
+    toast(t('status.policy.sync_failed', { error: res.error || 'unknown' }))
+  } else if (res.outcome === 'timeout') {
+    toast(t('status.policy.sync_timeout'))
+  } else if (res.outcome === 'trigger_error') {
+    toast(t('status.policy.trigger_failed', { error: res.error || 'unknown' }))
+  }
+}
+
+async function copyLockDeviceId() {
+  if (!policyStore.deviceId) return
+  if (await copyTextToClipboard(policyStore.deviceId)) {
+    toast(t('status.policy.device_id_copied'))
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    void policyStore.refreshOnOpen()
+  }
+}
 
 async function handleReloadConfig() {
   const ok = await configStore.loadConfig()
@@ -307,11 +396,13 @@ function syncWidth() {
 
 onMounted(() => {
   history.setupHistory()
+  void policyStore.refreshOnOpen()
   nav.scheduleConfigBootstrap()
   nav.schedulePageWarmup()
   nav.scheduleAppDataWarmup()
   syncWidth()
 
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   window.addEventListener('resize', syncWidth, { passive: true })
   window.addEventListener('resize', syncSearchKeyboardViewport, { passive: true })
   visualViewport?.addEventListener('resize', syncSearchKeyboardViewport, { passive: true })
@@ -334,6 +425,7 @@ onUnmounted(() => {
   swipe.cleanup()
   nav.cleanup()
 
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   window.removeEventListener('resize', syncWidth)
   window.removeEventListener('resize', syncSearchKeyboardViewport)
   visualViewport?.removeEventListener('resize', syncSearchKeyboardViewport)
@@ -714,5 +806,124 @@ onUnmounted(() => {
 .config-state-btn--primary {
   border-color: var(--md-primary);
   color: var(--md-primary);
+}
+
+.policy-lock-gate {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  min-height: 0;
+}
+
+.policy-lock-card {
+  width: min(26rem, 100%);
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--md-error) 35%, var(--md-outline-variant));
+  background: var(--md-surface-container-low);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.75rem;
+}
+
+.policy-lock-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--md-error) 14%, transparent);
+  color: var(--md-error);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.policy-lock-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+
+.policy-lock-reason {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--md-on-surface-variant);
+}
+
+.policy-lock-device {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.85rem;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.policy-lock-device-label {
+  font-size: 0.72rem;
+  color: var(--md-on-surface-variant);
+}
+
+.policy-lock-device-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.policy-lock-copy-btn {
+  border: 1px solid var(--md-outline-variant);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  border-radius: 6px;
+  padding: 0.25rem;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.policy-lock-neterr {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--md-error);
+  overflow-wrap: anywhere;
+}
+
+.policy-lock-verify-btn {
+  margin-top: 0.25rem;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border-radius: 999px;
+  border: none;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.policy-lock-verify-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.spin-icon {
+  animation: app-spin 0.9s linear infinite;
+}
+
+@keyframes app-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

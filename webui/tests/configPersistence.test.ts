@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPinia, setActivePinia } from 'pinia'
 import { useConfigStore } from '../src/stores/config.ts'
+import { usePolicyStore } from '../src/stores/policy.ts'
 import { getFileState, writeFile } from '../src/utils/ksu.ts'
 import { STORAGE_KEYS } from '../src/constants/module.ts'
 
@@ -33,6 +34,21 @@ function setupEnv() {
     writable: true,
   })
   setActivePinia(createPinia())
+  const policyStore = usePolicyStore()
+  policyStore.status = {
+    allowed: true,
+    state: 'active',
+    reason: '',
+    device_id: 'MK-TEST000000000001',
+    seq: 1,
+    min_version: '1.2.1',
+    current_version: '1.2.1',
+    last_sync_at: Math.floor(Date.now() / 1000),
+    expires_at: Math.floor(Date.now() / 1000) + 86400,
+    cache_ttl_secs: 0,
+    disabled_features: [],
+    announcement: { title: '', message: '', level: 'info', action_label: '', action_url: '' },
+  }
   return storage
 }
 
@@ -63,6 +79,11 @@ test('loadConfig failure blocks saveConfig and does not overwrite valid backup (
 
   store.confirmRecoveredOverwrite()
   assert.equal(store.canSaveConfig, true)
+
+  // Locked policy must block saveConfig(update)
+  const policyStore = usePolicyStore()
+  policyStore.status = { ...policyStore.status!, allowed: false, state: 'device_blocked' }
+  await assert.rejects(() => store.saveConfig(() => store.setTemplate('X', { model: 'Y' })))
 })
 
 test('loadConfig unrecoverable error sets error state and blocks saveConfig (BUG-09)', async () => {

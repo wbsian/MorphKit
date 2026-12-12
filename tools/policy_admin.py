@@ -164,16 +164,22 @@ def _canonical_sign_bytes(payload_str: str) -> bytes:
     return DOMAIN_PREFIX + payload_str.encode("utf-8")
 
 
+def hash_device_id(device_id: str) -> str:
+    normalized = device_id.strip().upper()
+    return hashlib.sha256(f"MORPHKIT-DEVHASH-V1:{normalized}".encode("utf-8")).hexdigest()[:32]
+
+
 def _default_payload() -> dict[str, Any]:
     now = int(time.time())
     return {
         "seq": 0,
         "issued_at": now,
         "expires_at": now + 365 * 86400,
-        "cache_ttl_secs": 86400,
-        "refresh_interval_secs": 300,
+        "cache_ttl_secs": 0,
+        "refresh_interval_secs": 60,
         "enabled": True,
-        "min_version": "1.2.0",
+        "access_mode": "blocklist",
+        "min_version": "1.2.1",
         "blocked_versions": [],
         "disabled_features": [],
         "reason": "",
@@ -184,10 +190,11 @@ def _default_payload() -> dict[str, Any]:
             "action_label": "",
             "action_url": "",
         },
+        "device_rules": {},
     }
 
 
-def _load_existing_payload(path: Path) -> dict[str, Any]:
+def load_existing_payload(path: Path) -> dict[str, Any]:
     if not path.exists():
         return _default_payload()
     try:
@@ -195,9 +202,35 @@ def _load_existing_payload(path: Path) -> dict[str, Any]:
         payload = json.loads(envelope["payload"])
         base = _default_payload()
         base.update(payload)
+        if not isinstance(base.get("device_rules"), dict):
+            base["device_rules"] = {}
         return base
     except Exception:
         return _default_payload()
+
+
+def sign_policy_dict(payload: dict[str, Any], key_path: Path, out_path: Path) -> dict[str, Any]:
+    sk_hex = key_path.read_text(encoding="utf-8").strip()
+    sk = bytes.fromhex(sk_hex)
+    if len(sk) != 32:
+        raise ValueError("私钥必须是 32 字节（64 位十六进制）")
+
+    now = int(time.time())
+    signed_payload = dict(payload)
+    signed_payload["seq"] = int(signed_payload.get("seq", 0)) + 1
+    signed_payload["issued_at"] = now
+    if int(signed_payload.get("expires_at", 0)) <= now:
+        signed_payload["expires_at"] = now + 365 * 86400
+
+    payload_str = json.dumps(signed_payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    sig = ed25519_sign(_canonical_sign_bytes(payload_str), sk)
+    pk = ed25519_publickey(sk)
+    assert ed25519_verify(_canonical_sign_bytes(payload_str), sig, pk)
+
+    envelope = {"payload": payload_str, "sig": sig.hex()}
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(envelope, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return signed_payload
 
 
 def cmd_selftest(_args: argparse.Namespace) -> int:
@@ -248,32 +281,27 @@ def cmd_keygen(args: argparse.Namespace) -> int:
 
 
 def cmd_sign(args: argparse.Namespace) -> int:
-    key_path = Path(args.key)
-    sk_hex = key_path.read_text(encoding="utf-8").strip()
-    sk = bytes.fromhex(sk_hex)
-    if len(sk) != 32:
-        raise ValueError("私钥必须是 32 字节（64 位十六进制）")
-
     out_path = Path(args.out)
-    payload = _load_existing_payload(out_path)
+    payload = load_existing_payload(out_path)
     now = int(time.time())
 
-    payload["seq"] = int(payload.get("seq", 0)) + 1
-    payload["issued_at"] = now
     if args.valid_days is not None:
         payload["expires_at"] = now + args.valid_days * 86400
-    elif int(payload.get("expires_at", 0)) <= now:
-        payload["expires_at"] = now + 365 * 86400
 
-    if args.ttl_hours is not None:
-        payload["cache_ttl_secs"] = args.ttl_hours * 3600
+    if args.ttl_secs is not None:
+        payload["cache_ttl_secs"] = max(0, args.ttl_secs)
+    elif args.ttl_hours is not None:
+        payload["cache_ttl_secs"] = max(0, args.ttl_hours * 3600)
     else:
-        payload["cache_ttl_secs"] = int(payload.get("cache_ttl_secs", 86400))
+        payload["cache_ttl_secs"] = int(payload.get("cache_ttl_secs", 0))
 
     if args.refresh_secs is not None:
-        payload["refresh_interval_secs"] = args.refresh_secs
+        payload["refresh_interval_secs"] = max(15, args.refresh_secs)
     else:
-        payload["refresh_interval_secs"] = int(payload.get("refresh_interval_secs", 300))
+        payload["refresh_interval_secs"] = int(payload.get("refresh_interval_secs", 60))
+
+    if args.access_mode is not None:
+        payload["access_mode"] = args.access_mode
 
     if args.enable:
         payload["enabled"] = True
@@ -315,18 +343,37 @@ def cmd_sign(args: argparse.Namespace) -> int:
             ann["action_url"] = args.announce_url
     payload["announcement"] = ann
 
-    payload_str = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    sig = ed25519_sign(_canonical_sign_bytes(payload_str), sk)
-    pk = ed25519_publickey(sk)
-    assert ed25519_verify(_canonical_sign_bytes(payload_str), sig, pk)
+    rules = dict(payload.get("device_rules") or {})
+    dev_exp = now + args.device_days * 86400 if args.device_days else 0
+    for dev_id in args.block_device:
+        dh = hash_device_id(dev_id)
+        rules[dh] = {
+            "action": "block",
+            "reason": args.device_reason or "当前设备已被管理员远程停用",
+            "expires_at": dev_exp,
+            "disabled_features": [],
+            "announcement": {"title": "", "message": "", "level": "info", "action_label": "", "action_url": ""},
+        }
+    for dev_id in args.allow_device:
+        dh = hash_device_id(dev_id)
+        rules[dh] = {
+            "action": "allow",
+            "reason": args.device_reason or "",
+            "expires_at": dev_exp,
+            "disabled_features": [],
+            "announcement": {"title": "", "message": "", "level": "info", "action_label": "", "action_url": ""},
+        }
+    for dev_id in args.remove_device:
+        rules.pop(hash_device_id(dev_id), None)
+    payload["device_rules"] = rules
 
-    envelope = {"payload": payload_str, "sig": sig.hex()}
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(envelope, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    signed = sign_policy_dict(payload, Path(args.key), out_path)
+    ttl_s = int(signed["cache_ttl_secs"])
+    ttl_label = "0s (实时在线)" if ttl_s == 0 else (f"{ttl_s // 3600}h" if ttl_s % 3600 == 0 else f"{ttl_s}s")
 
     print(
-        f"签名成功 -> {out_path} | seq={payload['seq']} | enabled={payload['enabled']} "
-        f"| min_version={payload['min_version']} | ttl={payload['cache_ttl_secs'] // 3600}h"
+        f"签名成功 -> {out_path} | seq={signed['seq']} | enabled={signed['enabled']} "
+        f"| min_version={signed['min_version']} | ttl={ttl_label}"
     )
     return 0
 
@@ -385,9 +432,16 @@ def main() -> int:
     p_sign.add_argument("--announce-action-label", type=str, default=None, help="公告按钮文案")
     p_sign.add_argument("--announce-url", type=str, default=None, help="公告跳转链接")
     p_sign.add_argument("--clear-announcement", action="store_true", help="清空公告")
-    p_sign.add_argument("--ttl-hours", type=int, default=None, help="本地缓存严格有效期（小时，默认沿用原值或 24）")
-    p_sign.add_argument("--refresh-secs", type=int, default=None, help="后台轮询间隔（秒，默认沿用原值或 300）")
+    p_sign.add_argument("--ttl-secs", type=int, default=None, help="本地缓存严格有效期（秒，0 表示纯实时在线）")
+    p_sign.add_argument("--ttl-hours", type=int, default=None, help="本地缓存严格有效期（小时）")
+    p_sign.add_argument("--refresh-secs", type=int, default=None, help="后台轮询间隔（秒，默认沿用原值或 60）")
     p_sign.add_argument("--valid-days", type=int, default=None, help="策略签名有效期（天，默认沿用原值或 365）")
+    p_sign.add_argument("--access-mode", choices=["blocklist", "allowlist"], default=None, help="设备访问模式")
+    p_sign.add_argument("--block-device", action="append", default=[], help="封禁指定设备 ID (MK-...)")
+    p_sign.add_argument("--allow-device", action="append", default=[], help="白名单放行指定设备 ID (MK-...)")
+    p_sign.add_argument("--remove-device", action="append", default=[], help="移除指定设备规则 (MK-...)")
+    p_sign.add_argument("--device-reason", type=str, default=None, help="单设备规则提示原因")
+    p_sign.add_argument("--device-days", type=int, default=None, help="单设备规则有效天数")
 
     p_ver = sub.add_parser("verify", help="验证策略文件签名")
     p_ver.add_argument("--policy", default=str(DEFAULT_POLICY_PATH))

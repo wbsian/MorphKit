@@ -1,0 +1,648 @@
+<!doctype html>
+<!--
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Copyright (c) 2025-2026 Seyud
+  Modified by sian (2026) for MorphKit
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MorphKit 策略控制台</title>
+  <style>
+    :root {
+      --bg: #F6F7F9;
+      --panel: #FFFFFF;
+      --subtle: #F0F2F5;
+      --border: #E3E6EC;
+      --ink: #141923;
+      --muted: #5A6475;
+      --cobalt: #1E4ED8;
+      --cobalt-soft: #EEF3FF;
+      --red: #C82829;
+      --red-soft: #FEF2F2;
+      --green: #0F7B4F;
+      --green-soft: #ECFDF5;
+      --amber: #B45309;
+      --amber-soft: #FFFBEB;
+      --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .shell {
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+    .rail {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .brand {
+      padding: 4px 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav button {
+      text-align: left;
+      padding: 9px 12px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav button.active {
+      background: var(--cobalt-soft);
+      color: var(--cobalt);
+      border-color: #D5E1FF;
+    }
+    .rail-meta {
+      margin-top: auto;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--subtle);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .badge.ok { background: var(--green-soft); color: var(--green); }
+    .badge.err { background: var(--red-soft); color: var(--red); }
+    .badge.warn { background: var(--amber-soft); color: var(--amber); }
+    .main {
+      padding: 24px 28px 92px;
+      max-width: 1040px;
+      width: 100%;
+    }
+    .section-title {
+      margin: 0 0 16px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    .panel h3 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--panel);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13.5px;
+    }
+    textarea { font-family: var(--mono); font-size: 12.5px; }
+    .mono { font-family: var(--mono); }
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--subtle);
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .seg button.active { background: var(--panel); color: var(--ink); }
+    .seg button.danger.active { background: var(--red); color: #fff; }
+    .seg button.ok.active { background: var(--green); color: #fff; }
+    .pill-btn {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: var(--cobalt);
+      border-color: var(--cobalt);
+      color: #fff;
+    }
+    .btn {
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.primary { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+    .btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn.sm { padding: 5px 10px; font-size: 12px; }
+    .device-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .device-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .device-meta { display: flex; flex-direction: column; gap: 3px; }
+    .device-id { font-family: var(--mono); font-weight: 700; font-size: 13.5px; }
+    .device-sub { font-size: 12px; color: var(--muted); }
+    .action-bar {
+      position: fixed;
+      left: 224px;
+      right: 0;
+      bottom: 0;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 12px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      z-index: 20;
+    }
+    .toast {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 13px;
+      z-index: 50;
+      display: none;
+    }
+    @media (max-width: 780px) {
+      .shell { grid-template-columns: 1fr; }
+      .rail { border-right: none; border-bottom: 1px solid var(--border); }
+      .action-bar { left: 0; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <div class="brand">
+        <h1>MorphKit 控制台</h1>
+        <p>Ed25519 远程策略签发</p>
+      </div>
+      <div class="nav">
+        <button data-tab="global" class="active">总控与时效</button>
+        <button data-tab="devices">单设备管控</button>
+        <button data-tab="versions">版本与特性</button>
+        <button data-tab="announce">公告与签名预览</button>
+      </div>
+      <div class="rail-meta" id="railMeta">
+        <div>加载状态中...</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section id="tab-global">
+        <h2 class="section-title">总控与时效</h2>
+        <div class="panel">
+          <h3>全局运行开关</h3>
+          <div class="row" style="margin-bottom: 12px;">
+            <div class="seg">
+              <button type="button" id="btnEnable" class="ok">全局启用</button>
+              <button type="button" id="btnDisable" class="danger">全局停用</button>
+            </div>
+            <div class="seg">
+              <button type="button" id="btnModeBlock">黑名单模式</button>
+              <button type="button" id="btnModeAllow">白名单授权模式</button>
+            </div>
+          </div>
+          <label class="field">
+            全局拦截 / 停用提示原因
+            <input type="text" id="globalReason" placeholder="例如：维护中，暂停使用" />
+          </label>
+        </div>
+
+        <div class="panel">
+          <h3>离线缓存宽限（cache_ttl_secs）与轮询</h3>
+          <div class="row" style="margin-bottom: 12px;">
+            <button type="button" class="pill-btn" data-ttl="0">0 秒（纯实时在线）</button>
+            <button type="button" class="pill-btn" data-ttl="60">60 秒（1 分钟）</button>
+            <button type="button" class="pill-btn" data-ttl="300">5 分钟</button>
+            <button type="button" class="pill-btn" data-ttl="3600">1 小时</button>
+            <button type="button" class="pill-btn" data-ttl="86400">24 小时</button>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              自定义缓存宽限（秒，0 = 断网即锁）
+              <input type="number" id="ttlSecs" min="0" />
+            </label>
+            <label class="field">
+              后台自动轮询间隔（秒，15–3600）
+              <input type="number" id="refreshSecs" min="15" max="3600" />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-devices" style="display:none;">
+        <h2 class="section-title">单设备精准管控</h2>
+        <div class="panel">
+          <h3>添加或更新设备规则</h3>
+          <div class="grid-2" style="margin-bottom: 10px;">
+            <label class="field">
+              设备 ID（在手机 WebUI 主页复制）
+              <input type="text" id="devIdInput" class="mono" placeholder="MK-8F3A19C4E2B701D5" />
+            </label>
+            <label class="field">
+              本地私密备注（仅存本机，不上传 GitHub）
+              <input type="text" id="devNoteInput" placeholder="例如：测试机小米15" />
+            </label>
+          </div>
+          <div class="grid-2" style="margin-bottom: 10px;">
+            <label class="field">
+              动作
+              <select id="devActionInput">
+                <option value="block">封禁该设备（block）</option>
+                <option value="allow">白名单放行（allow）</option>
+                <option value="override">仅定制特性/公告（override）</option>
+              </select>
+            </label>
+            <label class="field">
+              有效期（小时，0 = 永久）
+              <input type="number" id="devHoursInput" min="0" value="0" />
+            </label>
+          </div>
+          <label class="field" style="margin-bottom: 10px;">
+            单设备提示原因
+            <input type="text" id="devReasonInput" placeholder="例如：该设备已被管理员远程停用" />
+          </label>
+          <div class="row" style="justify-content: space-between;">
+            <div class="row">
+              <label><input type="checkbox" id="devFeatResetprop" /> 禁用 Resetprop</label>
+              <label><input type="checkbox" id="devFeatDpi" /> 禁用动态 DPI</label>
+            </div>
+            <button type="button" class="btn primary" id="btnAddDevice">保存设备规则</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+            <h3 style="margin:0;">已配置设备列表</h3>
+            <input type="text" id="devSearch" style="width: 240px;" placeholder="搜索设备 ID / 备注 / 哈希" />
+          </div>
+          <div class="device-list" id="deviceList"></div>
+        </div>
+      </section>
+
+      <section id="tab-versions" style="display:none;">
+        <h2 class="section-title">版本门控与全局特性开关</h2>
+        <div class="panel">
+          <div class="grid-2" style="margin-bottom: 12px;">
+            <label class="field">
+              最低允许版本（min_version）
+              <input type="text" id="minVersion" class="mono" placeholder="1.2.1" />
+            </label>
+            <label class="field">
+              封禁版本列表（逗号分隔）
+              <input type="text" id="blockedVersions" class="mono" placeholder="1.2.0, 1.1.1" />
+            </label>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="featResetprop" /> 全局禁用 Companion Resetprop</label>
+            <label><input type="checkbox" id="featDpi" /> 全局禁用动态 DPI</label>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-announce" style="display:none;">
+        <h2 class="section-title">远程公告与签名载荷预览</h2>
+        <div class="panel">
+          <div class="grid-2" style="margin-bottom: 10px;">
+            <label class="field">
+              公告标题
+              <input type="text" id="annTitle" />
+            </label>
+            <label class="field">
+              公告级别
+              <select id="annLevel">
+                <option value="info">info（普通）</option>
+                <option value="warning">warning（警告）</option>
+                <option value="error">error（严重）</option>
+              </select>
+            </label>
+          </div>
+          <label class="field" style="margin-bottom: 10px;">
+            公告正文
+            <input type="text" id="annMsg" />
+          </label>
+          <div class="grid-2">
+            <label class="field">
+              按钮文案
+              <input type="text" id="annActionLabel" />
+            </label>
+            <label class="field">
+              跳转链接（https://...）
+              <input type="text" id="annActionUrl" />
+            </label>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>当前 Payload JSON 预览</h3>
+          <textarea id="jsonPreview" rows="12" readonly></textarea>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="action-bar">
+    <div id="statusLine" class="mono" style="font-size:12.5px; color: var(--muted);">准备就绪</div>
+    <div class="row">
+      <button type="button" class="btn" id="btnSignOnly">仅本地签名</button>
+      <button type="button" class="btn primary" id="btnPublishPush">签名并推送 GitHub</button>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const CSRF = '__MORPHKIT_CSRF_TOKEN__';
+    let stateData = null;
+    let payload = null;
+    let devicesMeta = {};
+
+    const $ = (id) => document.getElementById(id);
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    document.querySelectorAll('.nav button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.dataset.tab;
+        ['global', 'devices', 'versions', 'announce'].forEach((t) => {
+          $('tab-' + t).style.display = t === tab ? 'block' : 'none';
+        });
+        renderPreview();
+      });
+    });
+
+    async function api(path, body) {
+      const opts = body === undefined
+        ? { method: 'GET' }
+        : {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Token': CSRF },
+            body: JSON.stringify(body),
+          };
+      const res = await fetch(path, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '请求失败');
+      return data;
+    }
+
+    function syncFormFromPayload() {
+      $('btnEnable').classList.toggle('active', Boolean(payload.enabled));
+      $('btnDisable').classList.toggle('active', !payload.enabled);
+      $('btnModeBlock').classList.toggle('active', payload.access_mode !== 'allowlist');
+      $('btnModeAllow').classList.toggle('active', payload.access_mode === 'allowlist');
+      $('globalReason').value = payload.reason || '';
+      $('ttlSecs').value = payload.cache_ttl_secs ?? 0;
+      $('refreshSecs').value = payload.refresh_interval_secs ?? 60;
+      document.querySelectorAll('[data-ttl]').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.ttl) === Number(payload.cache_ttl_secs));
+      });
+      $('minVersion').value = payload.min_version || '';
+      $('blockedVersions').value = (payload.blocked_versions || []).join(', ');
+      $('featResetprop').checked = (payload.disabled_features || []).includes('companion_resetprop');
+      $('featDpi').checked = (payload.disabled_features || []).includes('dpi');
+      const ann = payload.announcement || {};
+      $('annTitle').value = ann.title || '';
+      $('annLevel').value = ann.level || 'info';
+      $('annMsg').value = ann.message || '';
+      $('annActionLabel').value = ann.action_label || '';
+      $('annActionUrl').value = ann.action_url || '';
+      renderDevices();
+      renderPreview();
+    }
+
+    function collectFormToPayload() {
+      payload.reason = $('globalReason').value.trim();
+      payload.cache_ttl_secs = Math.max(0, parseInt($('ttlSecs').value || '0', 10) || 0);
+      payload.refresh_interval_secs = Math.min(3600, Math.max(15, parseInt($('refreshSecs').value || '60', 10) || 60));
+      payload.min_version = $('minVersion').value.trim();
+      payload.blocked_versions = $('blockedVersions').value.split(',').map((s) => s.trim()).filter(Boolean);
+      const feats = [];
+      if ($('featResetprop').checked) feats.push('companion_resetprop');
+      if ($('featDpi').checked) feats.push('dpi');
+      payload.disabled_features = feats;
+      payload.announcement = {
+        title: $('annTitle').value.trim(),
+        level: $('annLevel').value,
+        message: $('annMsg').value.trim(),
+        action_label: $('annActionLabel').value.trim(),
+        action_url: $('annActionUrl').value.trim(),
+      };
+    }
+
+    function renderPreview() {
+      if (!payload) return;
+      collectFormToPayload();
+      $('jsonPreview').value = JSON.stringify(payload, null, 2);
+    }
+
+    function renderDevices() {
+      const list = $('deviceList');
+      const q = $('devSearch').value.trim().toLowerCase();
+      const rules = payload.device_rules || {};
+      const entries = Object.entries(rules);
+      list.innerHTML = '';
+      if (entries.length === 0) {
+        list.innerHTML = '<div class="device-sub">暂无单设备规则</div>';
+        return;
+      }
+      for (const [hash, rule] of entries) {
+        const meta = devicesMeta[hash] || {};
+        const label = meta.device_id || hash;
+        const note = meta.note || '';
+        if (q && !label.toLowerCase().includes(q) && !note.toLowerCase().includes(q) && !hash.includes(q)) continue;
+        const card = document.createElement('div');
+        card.className = 'device-card';
+        const badgeCls = rule.action === 'block' ? 'err' : rule.action === 'allow' ? 'ok' : 'warn';
+        card.innerHTML = `
+          <div class="device-meta">
+            <div><span class="device-id">${label}</span> <span class="badge ${badgeCls}">${rule.action}</span> ${note ? `<strong>${note}</strong>` : ''}</div>
+            <div class="device-sub mono">hash: ${hash} · 原因: ${rule.reason || '-'}</div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn sm" data-act="block" data-hash="${hash}">封禁</button>
+            <button type="button" class="btn sm" data-act="allow" data-hash="${hash}">放行</button>
+            <button type="button" class="btn sm danger" data-act="del" data-hash="${hash}">移除</button>
+          </div>
+        `;
+        card.querySelectorAll('button').forEach((b) => {
+          b.addEventListener('click', () => {
+            const act = b.dataset.act;
+            const h = b.dataset.hash;
+            if (act === 'del') delete payload.device_rules[h];
+            else payload.device_rules[h].action = act;
+            renderDevices();
+            renderPreview();
+          });
+        });
+        list.appendChild(card);
+      }
+    }
+
+    $('btnEnable').onclick = () => { payload.enabled = true; syncFormFromPayload(); };
+    $('btnDisable').onclick = () => { payload.enabled = false; syncFormFromPayload(); };
+    $('btnModeBlock').onclick = () => { payload.access_mode = 'blocklist'; syncFormFromPayload(); };
+    $('btnModeAllow').onclick = () => { payload.access_mode = 'allowlist'; syncFormFromPayload(); };
+    document.querySelectorAll('[data-ttl]').forEach((b) => {
+      b.onclick = () => { payload.cache_ttl_secs = Number(b.dataset.ttl); syncFormFromPayload(); };
+    });
+    $('devSearch').oninput = renderDevices;
+
+    $('btnAddDevice').onclick = async () => {
+      const devId = $('devIdInput').value.trim().toUpperCase();
+      if (!devId) return showToast('请输入设备 ID');
+      try {
+        const res = await api('/api/hash-device', { device_id: devId });
+        const hash = res.device_hash;
+        const hours = Math.max(0, parseInt($('devHoursInput').value || '0', 10) || 0);
+        const feats = [];
+        if ($('devFeatResetprop').checked) feats.push('companion_resetprop');
+        if ($('devFeatDpi').checked) feats.push('dpi');
+        payload.device_rules = payload.device_rules || {};
+        payload.device_rules[hash] = {
+          action: $('devActionInput').value,
+          reason: $('devReasonInput').value.trim(),
+          expires_at: hours > 0 ? Math.floor(Date.now() / 1000) + hours * 3600 : 0,
+          disabled_features: feats,
+          announcement: { title: '', message: '', level: 'info', action_label: '', action_url: '' },
+        };
+        devicesMeta[hash] = { device_id: res.device_id, note: $('devNoteInput').value.trim(), updated_at: Math.floor(Date.now() / 1000) };
+        $('devIdInput').value = '';
+        $('devNoteInput').value = '';
+        renderDevices();
+        renderPreview();
+        showToast('已添加设备规则，点击底部签名按钮生效');
+      } catch (e) {
+        showToast(e.message);
+      }
+    };
+
+    async function publish(push) {
+      collectFormToPayload();
+      $('statusLine').textContent = push ? '正在签名并推送到 GitHub...' : '正在本地签名...';
+      try {
+        const res = await api('/api/publish', { payload, devices_meta: devicesMeta, push });
+        stateData = res.state;
+        payload = stateData.payload;
+        devicesMeta = stateData.devices_meta || {};
+        syncFormFromPayload();
+        updateMeta();
+        showToast(push ? '已签名并推送 GitHub，全网即将生效' : '本地签名完成');
+      } catch (e) {
+        showToast('失败: ' + e.message);
+      }
+    }
+
+    $('btnSignOnly').onclick = () => publish(false);
+    $('btnPublishPush').onclick = () => publish(true);
+
+    function updateMeta() {
+      const keyOk = stateData.key_present && stateData.key_matches_pubkey;
+      $('railMeta').innerHTML = `
+        <div>分支: <span class="mono">${stateData.git_branch || '-'}</span></div>
+        <div>当前 seq: <span class="mono">#${payload.seq}</span></div>
+        <div><span class="badge ${keyOk ? 'ok' : 'err'}">${keyOk ? '私钥匹配公钥' : '私钥缺失或不匹配'}</span></div>
+        <div><span class="badge ${stateData.sig_valid ? 'ok' : 'warn'}">${stateData.sig_valid ? '当前签名有效' : '待签名'}</span></div>
+      `;
+      $('statusLine').textContent = `seq #${payload.seq} · TTL=${payload.cache_ttl_secs}s · 设备规则=${Object.keys(payload.device_rules || {}).length}`;
+    }
+
+    (async () => {
+      stateData = await api('/api/state');
+      payload = stateData.payload;
+      devicesMeta = stateData.devices_meta || {};
+      syncFormFromPayload();
+      updateMeta();
+    })();
+  </script>
+</body>
+</html>

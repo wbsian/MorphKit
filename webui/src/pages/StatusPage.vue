@@ -107,6 +107,25 @@
     <section class="info-group">
       <div class="info-row">
         <div class="info-row-left">
+          <span class="info-icon-pill"><Fingerprint :size="17" /></span>
+          <div class="info-text">
+            <span class="info-title">{{ t('status.policy.device_id') }}</span>
+            <span class="info-sub mono">{{ policyStore.deviceId || '--' }}</span>
+          </div>
+        </div>
+        <button
+          v-if="policyStore.deviceId"
+          type="button"
+          class="policy-refresh-btn"
+          :title="t('status.policy.copy_device_id')"
+          @click="copyDeviceId"
+        >
+          <Copy :size="14" />
+        </button>
+      </div>
+
+      <div class="info-row">
+        <div class="info-row-left">
           <span class="info-icon-pill"><FolderCog :size="17" /></span>
           <div class="info-text">
             <span class="info-title">{{ t('status.config_path') }}</span>
@@ -123,6 +142,25 @@
             <span class="info-sub mono">{{ moduleVersionBuild }}</span>
           </div>
         </div>
+      </div>
+
+      <div class="info-row">
+        <div class="info-row-left">
+          <span class="info-icon-pill"><Fingerprint :size="17" /></span>
+          <div class="info-text">
+            <span class="info-title">{{ t('status.policy.device_id') }}</span>
+            <span class="info-sub mono">{{ policyStore.deviceId || '--' }}</span>
+          </div>
+        </div>
+        <button
+          v-if="policyStore.deviceId"
+          type="button"
+          class="policy-refresh-btn"
+          :title="t('status.policy.copy_device_id')"
+          @click="copyDeviceId"
+        >
+          <Copy :size="14" />
+        </button>
       </div>
 
       <div class="info-row">
@@ -178,8 +216,10 @@
 import { computed, defineAsyncComponent, inject, onActivated, onMounted, ref } from 'vue'
 import {
   ChevronRight,
+  Copy,
   Cpu,
   FileText,
+  Fingerprint,
   FolderCog,
   Info,
   Megaphone,
@@ -190,8 +230,8 @@ import {
   Smartphone,
 } from '@lucide/vue'
 import { toast } from 'kernelsu-alt'
-import type { PolicyStatusSnapshot } from '../types'
-import { loadPolicyStatus, openExternalUrl, requestPolicyRefresh } from '../utils/policy'
+import { openExternalUrl } from '../utils/policy'
+import { copyTextToClipboard } from '../utils/templateTransfer'
 import {
   MODULE_AUTHOR,
   MODULE_CONFIG_PATH,
@@ -200,16 +240,18 @@ import {
 } from '../constants/module'
 import type { PageId } from '../stores/navigation'
 import { useConfigStore } from '../stores/config'
+import { usePolicyStore } from '../stores/policy'
 import { useI18n } from '../utils/i18n'
 
 const FollowDialog = defineAsyncComponent(() => import('../components/status/FollowDialog.vue'))
 
 const configStore = useConfigStore()
+const policyStore = usePolicyStore()
 const { t } = useI18n()
 const navigateToPage = inject(NAVIGATE_TO_PAGE_KEY, undefined)
 const followDialogVisible = ref(false)
-const policyStatus = ref<PolicyStatusSnapshot | null>(null)
-const policyRefreshing = ref(false)
+const policyStatus = computed(() => policyStore.status)
+const policyRefreshing = computed(() => policyStore.verifying)
 
 const announcement = computed(() => policyStatus.value?.announcement)
 const hasAnnouncement = computed(() =>
@@ -231,35 +273,41 @@ const policyStateLabel = computed(() => {
 const policySummaryText = computed(() => {
   if (!policyStatus.value) return t('status.policy.not_synced_yet')
   const seq = policyStatus.value.seq
+  const ttl = policyStatus.value.cache_ttl_secs
+  const ttlText =
+    ttl === 0
+      ? t('status.policy.live_mode_label')
+      : ttl % 3600 === 0
+        ? t('status.policy.ttl_hours', { n: ttl / 3600 })
+        : t('status.policy.ttl_seconds', { n: ttl })
   const syncAt = policyStatus.value.last_sync_at
     ? new Date(policyStatus.value.last_sync_at * 1000).toLocaleString()
     : '--'
-  return `seq #${seq} · ${syncAt}`
+  return `seq #${seq} · ${ttlText} · ${syncAt}`
 })
 
 async function refreshPolicySnapshot() {
-  policyStatus.value = await loadPolicyStatus()
+  await policyStore.refreshSnapshot()
 }
 
 async function handleRefreshPolicy() {
   if (policyRefreshing.value) return
-  policyRefreshing.value = true
-  try {
-    const res = await requestPolicyRefresh()
-    if (res.status) {
-      policyStatus.value = res.status
-    }
-    if (res.outcome === 'updated') {
-      toast(t('status.policy.sync_success'))
-    } else if (res.outcome === 'failed') {
-      toast(t('status.policy.sync_failed', { error: res.error || 'unknown' }))
-    } else if (res.outcome === 'timeout') {
-      toast(t('status.policy.sync_timeout'))
-    } else if (res.outcome === 'trigger_error') {
-      toast(t('status.policy.trigger_failed', { error: res.error || 'unknown' }))
-    }
-  } finally {
-    policyRefreshing.value = false
+  const res = await policyStore.verifyNow()
+  if (res.outcome === 'updated') {
+    toast(t('status.policy.sync_success'))
+  } else if (res.outcome === 'failed') {
+    toast(t('status.policy.sync_failed', { error: res.error || 'unknown' }))
+  } else if (res.outcome === 'timeout') {
+    toast(t('status.policy.sync_timeout'))
+  } else if (res.outcome === 'trigger_error') {
+    toast(t('status.policy.trigger_failed', { error: res.error || 'unknown' }))
+  }
+}
+
+async function copyDeviceId() {
+  if (!policyStore.deviceId) return
+  if (await copyTextToClipboard(policyStore.deviceId)) {
+    toast(t('status.policy.device_id_copied'))
   }
 }
 

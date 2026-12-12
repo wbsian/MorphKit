@@ -117,10 +117,18 @@ export interface PolicyStatusSnapshot {
     | 'disabled'
     | 'expired'
     | 'cache_expired'
+    | 'offline'
     | 'version_blocked'
     | 'clock_skew'
+    | 'device_blocked'
+    | 'device_unlisted'
+    | 'device_expired'
     | string
   reason: string
+  device_id?: string
+  access_mode?: string
+  live_mode?: boolean
+  device_expires_at?: number
   seq: number
   min_version: string
   current_version: string

@@ -5,6 +5,7 @@
 //! 远程控制策略验证器与后台同步器（Ed25519 签名 + 防回放 seq + 严格在线门控）。
 
 use std::{
+    collections::{HashMap, HashSet},
     fs,
     io::Read,
     sync::{Condvar, Mutex, OnceLock},
@@ -13,7 +14,9 @@ use std::{
 
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use log::{info, warn};
+use prop_rs_android::sys_prop;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 include!(concat!(env!("OUT_DIR"), "/policy_embedded.rs"));
 
@@ -23,6 +26,7 @@ const CACHE_PATH: &str = "/data/adb/morph_kit/policy/cache.json";
 const STATE_PATH: &str = "/data/adb/morph_kit/policy/state.json";
 const STATUS_PATH: &str = "/data/adb/morph_kit/policy/status.json";
 const TRIGGER_PATH: &str = "/data/adb/morph_kit/policy/refresh.trigger";
+const DEVICE_SEED_PATH: &str = "/data/adb/morph_kit/policy/device.seed";
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(super) struct PolicyAnnouncement {
@@ -38,6 +42,24 @@ pub(super) struct PolicyAnnouncement {
     pub(super) action_url: String,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct DevicePolicyRule {
+    #[serde(default)]
+    action: String,
+    #[serde(default)]
+    reason: String,
+    #[serde(default)]
+    expires_at: u64,
+    #[serde(default)]
+    disabled_features: Vec<String>,
+    #[serde(default)]
+    announcement: PolicyAnnouncement,
+}
+
+fn default_access_mode() -> String {
+    "blocklist".to_string()
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct PolicyPayload {
     seq: u64,
@@ -48,6 +70,8 @@ struct PolicyPayload {
     #[serde(default = "default_refresh_interval")]
     refresh_interval_secs: u64,
     enabled: bool,
+    #[serde(default = "default_access_mode")]
+    access_mode: String,
     #[serde(default)]
     min_version: String,
     #[serde(default)]
@@ -58,6 +82,8 @@ struct PolicyPayload {
     reason: String,
     #[serde(default)]
     announcement: PolicyAnnouncement,
+    #[serde(default)]
+    device_rules: HashMap<String, DevicePolicyRule>,
 }
 
 fn default_cache_ttl() -> u64 {
@@ -94,6 +120,10 @@ struct PolicyStatusSnapshot {
     allowed: bool,
     state: String,
     reason: String,
+    device_id: String,
+    access_mode: String,
+    live_mode: bool,
+    device_expires_at: u64,
     seq: u64,
     min_version: String,
     current_version: String,
@@ -128,6 +158,7 @@ struct RuntimePolicy {
     initial_sync_done: bool,
     last_allowed: Option<bool>,
     sync_requested: bool,
+    live_sync_wanted: bool,
     last_attempt_at: u64,
     sync_gen: u64,
     last_sync_error: String,
@@ -135,6 +166,72 @@ struct RuntimePolicy {
 
 static RUNTIME: OnceLock<(Mutex<RuntimePolicy>, Condvar)> = OnceLock::new();
 static STARTED: OnceLock<()> = OnceLock::new();
+static DEVICE_IDENT: OnceLock<(String, String)> = OnceLock::new();
+
+fn compute_device_identity() -> &'static (String, String) {
+    DEVICE_IDENT.get_or_init(|| {
+        let sys_ready = sys_prop::init().is_ok();
+        let mut parts: Vec<String> = Vec::new();
+        if sys_ready {
+            let serial = sys_prop::get("ro.serialno")
+                .or_else(|| sys_prop::get("ro.boot.serialno"))
+                .unwrap_or_default();
+            if !serial.trim().is_empty() && serial.trim() != "unknown" {
+                parts.push(format!("s:{}", serial.trim()));
+            }
+            if let Some(board) = sys_prop::get("ro.product.board")
+                && !board.trim().is_empty()
+            {
+                parts.push(format!("b:{}", board.trim()));
+            }
+            if let Some(hw) = sys_prop::get("ro.hardware")
+                && !hw.trim().is_empty()
+            {
+                parts.push(format!("h:{}", hw.trim()));
+            }
+        }
+        if let Ok(mac) = fs::read_to_string("/sys/class/net/wlan0/address") {
+            let trimmed = mac.trim();
+            if !trimmed.is_empty() && trimmed != "02:00:00:00:00:00" {
+                parts.push(format!("m:{trimmed}"));
+            }
+        }
+        if !parts.iter().any(|p| p.starts_with("s:") || p.starts_with("m:")) {
+            let seed = match fs::read_to_string(DEVICE_SEED_PATH) {
+                Ok(s) if !s.trim().is_empty() => s.trim().to_string(),
+                _ => {
+                    let mut hasher = Sha256::new();
+                    hasher.update(now_secs().to_le_bytes());
+                    hasher.update(std::process::id().to_le_bytes());
+                    let local_var: u8 = 0;
+                    hasher.update(((&local_var as *const u8) as usize).to_le_bytes());
+                    let digest = hasher.finalize();
+                    let hex: String = digest[..16].iter().map(|b| format!("{b:02x}")).collect();
+                    if fs::create_dir_all(POLICY_DIR).is_ok() {
+                        let _ = fs::write(DEVICE_SEED_PATH, &hex);
+                    }
+                    hex
+                }
+            };
+            parts.push(format!("seed:{seed}"));
+        }
+
+        let joined = parts.join("|");
+        let mut h1 = Sha256::new();
+        h1.update(b"MORPHKIT-DEVID-V1:");
+        h1.update(joined.as_bytes());
+        let d1 = h1.finalize();
+        let id_hex: String = d1[..8].iter().map(|b| format!("{b:02X}")).collect();
+        let device_id = format!("MK-{id_hex}");
+
+        let mut h2 = Sha256::new();
+        h2.update(format!("MORPHKIT-DEVHASH-V1:{device_id}").as_bytes());
+        let d2 = h2.finalize();
+        let device_hash: String = d2[..16].iter().map(|b| format!("{b:02x}")).collect();
+
+        (device_id, device_hash)
+    })
+}
 
 fn runtime_pair() -> &'static (Mutex<RuntimePolicy>, Condvar) {
     RUNTIME.get_or_init(|| (Mutex::new(RuntimePolicy::default()), Condvar::new()))
@@ -267,8 +364,9 @@ fn version_meets_min(current: &str, min_version: &str) -> bool {
     }
 }
 
-fn evaluate_runtime(rt: &RuntimePolicy, now: u64) -> (PolicyDecision, String) {
+fn evaluate_runtime(rt: &RuntimePolicy, now: u64) -> (PolicyDecision, String, PolicyAnnouncement, u64) {
     let current_ver = env!("CARGO_PKG_VERSION");
+    let (_, device_hash) = compute_device_identity();
 
     let (Some(cached), Some(payload)) = (&rt.cached, &rt.payload) else {
         return (
@@ -278,6 +376,8 @@ fn evaluate_runtime(rt: &RuntimePolicy, now: u64) -> (PolicyDecision, String) {
                 disabled_features: Vec::new(),
             },
             "pending_sync".to_string(),
+            PolicyAnnouncement::default(),
+            0,
         );
     };
 
@@ -289,6 +389,8 @@ fn evaluate_runtime(rt: &RuntimePolicy, now: u64) -> (PolicyDecision, String) {
                 disabled_features: Vec::new(),
             },
             "expired".to_string(),
+            payload.announcement.clone(),
+            0,
         );
     }
 
@@ -300,10 +402,40 @@ fn evaluate_runtime(rt: &RuntimePolicy, now: u64) -> (PolicyDecision, String) {
                 disabled_features: Vec::new(),
             },
             "clock_skew".to_string(),
+            payload.announcement.clone(),
+            0,
         );
     }
 
-    if cached.fetched_at > now.saturating_add(60)
+    if payload.cache_ttl_secs == 0 {
+        if !rt.last_sync_error.is_empty() {
+            return (
+                PolicyDecision {
+                    allowed: false,
+                    reason: "当前为实时在线模式，网络连接失败或未通过验签".to_string(),
+                    disabled_features: Vec::new(),
+                },
+                "offline".to_string(),
+                payload.announcement.clone(),
+                0,
+            );
+        }
+        if cached.fetched_at > now.saturating_add(60)
+            || cached.fetched_at.saturating_add(300) < payload.issued_at
+            || now.saturating_sub(cached.fetched_at) > 15
+        {
+            return (
+                PolicyDecision {
+                    allowed: false,
+                    reason: "实时在线校验已失效，请联网重新验证".to_string(),
+                    disabled_features: Vec::new(),
+                },
+                "cache_expired".to_string(),
+                payload.announcement.clone(),
+                0,
+            );
+        }
+    } else if cached.fetched_at > now.saturating_add(60)
         || cached.fetched_at.saturating_add(300) < payload.issued_at
         || now.saturating_sub(cached.fetched_at) > payload.cache_ttl_secs
     {
@@ -314,6 +446,8 @@ fn evaluate_runtime(rt: &RuntimePolicy, now: u64) -> (PolicyDecision, String) {
                 disabled_features: Vec::new(),
             },
             "cache_expired".to_string(),
+            payload.announcement.clone(),
+            0,
         );
     }
 
@@ -330,6 +464,8 @@ fn evaluate_runtime(rt: &RuntimePolicy, now: u64) -> (PolicyDecision, String) {
                 disabled_features: payload.disabled_features.clone(),
             },
             "disabled".to_string(),
+            payload.announcement.clone(),
+            0,
         );
     }
 
@@ -352,25 +488,114 @@ fn evaluate_runtime(rt: &RuntimePolicy, now: u64) -> (PolicyDecision, String) {
                 disabled_features: payload.disabled_features.clone(),
             },
             "version_blocked".to_string(),
+            payload.announcement.clone(),
+            0,
         );
+    }
+
+    let rule = payload.device_rules.get(device_hash.as_str());
+    let effective_ann = rule
+        .filter(|r| !r.announcement.title.trim().is_empty() || !r.announcement.message.trim().is_empty())
+        .map(|r| r.announcement.clone())
+        .unwrap_or_else(|| payload.announcement.clone());
+    let device_expires_at = rule.map(|r| r.expires_at).unwrap_or(0);
+
+    if let Some(r) = rule
+        && r.action == "block"
+        && (r.expires_at == 0 || now <= r.expires_at)
+    {
+        let reason = if r.reason.trim().is_empty() {
+            "当前设备已被管理员远程停用".to_string()
+        } else {
+            r.reason.clone()
+        };
+        return (
+            PolicyDecision {
+                allowed: false,
+                reason,
+                disabled_features: payload.disabled_features.clone(),
+            },
+            "device_blocked".to_string(),
+            effective_ann,
+            device_expires_at,
+        );
+    }
+
+    if payload.access_mode == "allowlist" {
+        match rule.filter(|r| r.action == "allow") {
+            None => {
+                let reason = if payload.reason.trim().is_empty() {
+                    "当前设备未在授权白名单中".to_string()
+                } else {
+                    payload.reason.clone()
+                };
+                return (
+                    PolicyDecision {
+                        allowed: false,
+                        reason,
+                        disabled_features: payload.disabled_features.clone(),
+                    },
+                    "device_unlisted".to_string(),
+                    effective_ann,
+                    0,
+                );
+            }
+            Some(r) if r.expires_at > 0 && now > r.expires_at => {
+                let reason = if r.reason.trim().is_empty() {
+                    "当前设备授权已过期".to_string()
+                } else {
+                    r.reason.clone()
+                };
+                return (
+                    PolicyDecision {
+                        allowed: false,
+                        reason,
+                        disabled_features: payload.disabled_features.clone(),
+                    },
+                    "device_expired".to_string(),
+                    effective_ann,
+                    device_expires_at,
+                );
+            }
+            Some(_) => {}
+        }
+    }
+
+    let mut features: HashSet<String> = payload.disabled_features.iter().cloned().collect();
+    if let Some(r) = rule {
+        for f in &r.disabled_features {
+            features.insert(f.clone());
+        }
     }
 
     (
         PolicyDecision {
             allowed: true,
             reason: String::new(),
-            disabled_features: payload.disabled_features.clone(),
+            disabled_features: features.into_iter().collect(),
         },
         "active".to_string(),
+        effective_ann,
+        device_expires_at,
     )
 }
 
 fn write_status_snapshot(rt: &RuntimePolicy, now: u64) {
-    let (decision, state) = evaluate_runtime(rt, now);
+    let (decision, state, announcement, device_expires_at) = evaluate_runtime(rt, now);
+    let (device_id, _) = compute_device_identity();
+    let cache_ttl_secs = rt.payload.as_ref().map(|p| p.cache_ttl_secs).unwrap_or(0);
     let snapshot = PolicyStatusSnapshot {
         allowed: decision.allowed,
         state,
         reason: decision.reason,
+        device_id: device_id.clone(),
+        access_mode: rt
+            .payload
+            .as_ref()
+            .map(|p| p.access_mode.clone())
+            .unwrap_or_else(default_access_mode),
+        live_mode: cache_ttl_secs == 0,
+        device_expires_at,
         seq: rt.payload.as_ref().map(|p| p.seq).unwrap_or(0),
         min_version: rt
             .payload
@@ -383,17 +608,9 @@ fn write_status_snapshot(rt: &RuntimePolicy, now: u64) {
         sync_gen: rt.sync_gen,
         last_sync_error: rt.last_sync_error.clone(),
         expires_at: rt.payload.as_ref().map(|p| p.expires_at).unwrap_or(0),
-        cache_ttl_secs: rt
-            .payload
-            .as_ref()
-            .map(|p| p.cache_ttl_secs)
-            .unwrap_or(0),
+        cache_ttl_secs,
         disabled_features: decision.disabled_features,
-        announcement: rt
-            .payload
-            .as_ref()
-            .map(|p| p.announcement.clone())
-            .unwrap_or_default(),
+        announcement,
     };
 
     if fs::create_dir_all(POLICY_DIR).is_ok()
@@ -566,7 +783,8 @@ fn sync_once() {
 
         rt.initial_sync_done = true;
         rt.sync_requested = false;
-        let (decision, _) = evaluate_runtime(&rt, now);
+        rt.live_sync_wanted = false;
+        let (decision, _, _, _) = evaluate_runtime(&rt, now);
         if prev_allowed && !decision.allowed {
             became_blocked = true;
         }
@@ -596,7 +814,7 @@ pub(super) fn ensure_started() {
             let mut rt = lock.lock().unwrap_or_else(|p| p.into_inner());
             load_disk_cache(&mut rt);
             let now = now_secs();
-            let (decision, _) = evaluate_runtime(&rt, now);
+            let (decision, _, _, _) = evaluate_runtime(&rt, now);
             rt.last_allowed = Some(decision.allowed);
             write_status_snapshot(&rt, now);
         }
@@ -614,23 +832,24 @@ pub(super) fn ensure_started() {
                         let rt = lock.lock().unwrap_or_else(|p| p.into_inner());
                         rt.payload
                             .as_ref()
-                            .map(|p| p.refresh_interval_secs.clamp(60, 3600))
-                            .unwrap_or(300)
+                            .map(|p| p.refresh_interval_secs.clamp(15, 3600))
+                            .unwrap_or(60)
                     };
 
                     let (lock, cv) = runtime_pair();
-                    let requested = {
+                    let (requested, live_wanted) = {
                         let guard = lock.lock().unwrap_or_else(|p| p.into_inner());
                         let (guard, _) = cv
                             .wait_timeout(guard, Duration::from_secs(1))
                             .unwrap_or_else(|p| p.into_inner());
-                        guard.sync_requested
+                        (guard.sync_requested, guard.live_sync_wanted)
                     };
 
                     let cur_trigger = read_trigger_token();
                     let trigger_changed = cur_trigger.is_some() && cur_trigger != last_trigger;
                     let on_demand = requested && last_sync.elapsed() >= Duration::from_secs(10);
-                    if trigger_changed
+                    if live_wanted
+                        || trigger_changed
                         || on_demand
                         || last_sync.elapsed() >= Duration::from_secs(interval_secs)
                     {
@@ -645,9 +864,15 @@ pub(super) fn ensure_started() {
 }
 
 pub(super) fn is_currently_allowed() -> bool {
-    let (lock, _) = runtime_pair();
-    let rt = lock.lock().unwrap_or_else(|p| p.into_inner());
-    evaluate_runtime(&rt, now_secs()).0.allowed
+    let (lock, cv) = runtime_pair();
+    let mut rt = lock.lock().unwrap_or_else(|p| p.into_inner());
+    let now = now_secs();
+    let is_live = rt.payload.as_ref().map(|p| p.cache_ttl_secs == 0).unwrap_or(false);
+    if is_live && now.saturating_sub(rt.last_attempt_at) >= 5 {
+        rt.live_sync_wanted = true;
+        cv.notify_all();
+    }
+    evaluate_runtime(&rt, now).0.allowed
 }
 
 pub(super) fn check_access() -> PolicyDecision {
@@ -657,17 +882,30 @@ pub(super) fn check_access() -> PolicyDecision {
 
     if !rt.initial_sync_done && rt.cached.is_none() {
         let (guard, _) = cv
-            .wait_timeout_while(rt, Duration::from_secs(3), |r| !r.initial_sync_done)
+            .wait_timeout_while(rt, Duration::from_secs(4), |r| !r.initial_sync_done)
             .unwrap_or_else(|p| p.into_inner());
         rt = guard;
     }
 
     let now = now_secs();
-    let (decision, state) = evaluate_runtime(&rt, now);
-    if state == "cache_expired" || state == "pending_sync" {
-        rt.sync_requested = true;
+    let (_, state, _, _) = evaluate_runtime(&rt, now);
+    let is_live = rt.payload.as_ref().map(|p| p.cache_ttl_secs == 0).unwrap_or(true);
+    let need_live_wait = (is_live && now.saturating_sub(rt.last_attempt_at) >= 2)
+        || (matches!(state.as_str(), "offline" | "cache_expired" | "pending_sync")
+            && now.saturating_sub(rt.last_attempt_at) >= 3);
+
+    if need_live_wait {
+        let target_gen = rt.sync_gen.wrapping_add(1);
+        rt.live_sync_wanted = true;
         cv.notify_all();
+        let (guard, _) = cv
+            .wait_timeout_while(rt, Duration::from_secs(5), |r| r.sync_gen < target_gen)
+            .unwrap_or_else(|p| p.into_inner());
+        rt = guard;
     }
+
+    let now = now_secs();
+    let (decision, _, _, _) = evaluate_runtime(&rt, now);
     if rt.last_allowed != Some(decision.allowed) {
         rt.last_allowed = Some(decision.allowed);
         write_status_snapshot(&rt, now);

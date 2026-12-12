@@ -1,5 +1,10 @@
 # 📝 Changelog
 
+## ⬆️[MorphKit v1.2.1] - 2026-12-12
+- **Per-Device Policy Targeting**: Companion derives a stable local Device ID (`MK-XXXXXXXXXXXXXXXX`) supporting per-device blocklist/allowlist rules, expiry, feature disables, and one-tap copy in WebUI
+- **WebUI Mandatory Lock Gate**: Locks all configuration pages and save actions full-screen whenever policy is inactive, offline, or device-blocked, leaving only Device ID copy and online re-verification
+- **0-Second Live Online Mode & Admin Console**: Added `--ttl-secs 0` (instant offline lock) and arbitrary second-level TTLs, plus a local Admin Web Console (`tools/admin_console.py`)
+
 ## ⬆️[MorphKit v1.2.0] - 2026-12-12
 - **Built-in Offline Template Library**: Bundled 916 device templates with category/brand chips and instant 0ms search, removing all online template network requests
 - **Admin Remote Policy & Ed25519 Anti-Tamper**: Added offline-signed Ed25519 remote policy enforcement (global kill switch, version gating, feature toggles, and announcements) with compile-time obfuscated pubkey/mirrors and anti-replay `seq`

@@ -10,6 +10,7 @@ import { parse as parseToml } from 'smol-toml'
 import { anyConfigApplies, resolvePackageConfig, resolvePackageMatches } from '../utils/package'
 import { toast } from 'kernelsu-alt'
 import { useI18n } from '../utils/i18n'
+import { usePolicyStore } from './policy'
 import {
   extractTemplateOrderFromToml,
   mergeAppConfigWithExisting,
@@ -173,6 +174,10 @@ export const useConfigStore = defineStore('config', () => {
       throw new Error(t('config.save_busy'))
     }
     if (update) {
+      const policyStore = usePolicyStore()
+      if (policyStore.isLocked) {
+        throw new Error(t('status.policy.locked_save_error'))
+      }
       if (
         configLoadState.value === 'recovered' &&
         !backupOverwriteConfirmed.value &&
