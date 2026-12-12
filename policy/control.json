@@ -1,4 +1,4 @@
 {
-  "payload": "{\"announcement\":{\"action_label\":\"\",\"action_url\":\"\",\"level\":\"info\",\"message\":\"\",\"title\":\"\"},\"blocked_versions\":[],\"cache_ttl_secs\":86400,\"disabled_features\":[],\"enabled\":false,\"expires_at\":1828611783,\"issued_at\":1797079454,\"min_version\":\"1.2.0\",\"reason\":\"管理员已远程停用\",\"refresh_interval_secs\":300,\"seq\":5}",
-  "sig": "33d4dd0b144af35b29d2b57464ce0b005ec04040c1cb730986d2e384e756227edadcbfb817fd0d42bd1703f3c4d483009b3158ad831145861bcd7f80e05b0e06"
+  "payload": "{\"announcement\":{\"action_label\":\"\",\"action_url\":\"\",\"level\":\"info\",\"message\":\"\",\"title\":\"\"},\"blocked_versions\":[],\"cache_ttl_secs\":86400,\"disabled_features\":[],\"enabled\":true,\"expires_at\":1828611783,\"issued_at\":1797079505,\"min_version\":\"1.2.0\",\"reason\":\"\",\"refresh_interval_secs\":300,\"seq\":6}",
+  "sig": "cb6642e8c575ac5d3ee3bba22d653d814eb659a2d0cab2570b95364b344d417dfe44ca5ca2479336c39de086f4e0f65669392fd4985e7eb362863c62c0fa1c09"
 }
