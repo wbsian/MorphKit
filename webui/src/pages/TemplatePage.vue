@@ -190,7 +190,7 @@ function handleEdit(name: string, template: Template) {
 
 async function handleExport(name: string, template: Template) {
   try {
-    const content = stringifyTemplatesToToml({ [name]: template })
+    const content = stringifyTemplatesToToml({ [name]: template }, [name])
     const copied = await copyTextToClipboard(content)
     toast(
       copied
@@ -222,7 +222,7 @@ async function deleteTemplateConfirm(name: string) {
     await configStore.saveConfig(() => configStore.deleteTemplate(name))
     toast(t('templates.messages.deleted'))
   } catch (e) {
-    if (e === 'cancel') return
+    if (e === 'cancel' || e === 'close') return
     console.error('Delete template failed:', e)
     const errorMessage = e instanceof Error ? e.message : String(e)
     toast(`${t('common.failed')}: ${errorMessage}`)

@@ -81,6 +81,7 @@ import { useI18n } from '../../utils/i18n'
 import { useLazyMessageBox } from '../../utils/elementPlus'
 import { toast } from 'kernelsu-alt'
 import type { Template } from '../../types'
+import { sanitizeTemplate } from '../../utils/config'
 import { provideDeviceFakerForm } from '../../composables/useDeviceFakerForm'
 import DeviceFakerFormFields from '../shared/DeviceFakerFormFields.vue'
 
@@ -165,6 +166,20 @@ async function confirmRenameOverwrite(oldName: string, newName: string) {
   )
 }
 
+async function confirmCreateOverwrite(name: string) {
+  const messageBox = await getMessageBox()
+  await messageBox.confirm(
+    t('templates.dialog.overwrite_confirm', { name }),
+    t('templates.dialog.overwrite_title'),
+    {
+      confirmButtonText: t('templates.online.messages.overwrite'),
+      cancelButtonText: t('common.cancel'),
+      type: 'warning',
+      appendTo: 'body',
+    }
+  )
+}
+
 async function saveTemplate() {
   const name = templateNameInput.value.trim()
 
@@ -175,33 +190,41 @@ async function saveTemplate() {
 
   templateNameInput.value = name
 
+  const template = toTemplate(props.templateData || undefined)
+  const sanitized = sanitizeTemplate(template)
+  if (Object.keys(sanitized).length === 0) {
+    toast(t('templates.messages.empty_template'))
+    return
+  }
+
   const originalTemplateName = props.templateName?.trim() || ''
   const isRenaming =
     props.isEditing && originalTemplateName.length > 0 && originalTemplateName !== name
+  const targetExists = Object.prototype.hasOwnProperty.call(configStore.getTemplates(), name)
   let overwriteRenameTarget = false
 
-  const template = toTemplate(props.templateData || undefined)
-
   try {
-    if (isRenaming && Object.prototype.hasOwnProperty.call(configStore.getTemplates(), name)) {
+    if (isRenaming && targetExists) {
       await confirmRenameOverwrite(originalTemplateName, name)
       overwriteRenameTarget = true
+    } else if (!props.isEditing && targetExists) {
+      await confirmCreateOverwrite(name)
     }
 
     await configStore.saveConfig(() => {
       if (isRenaming) {
-        configStore.renameTemplate(originalTemplateName, name, template, {
+        configStore.renameTemplate(originalTemplateName, name, sanitized, {
           overwrite: overwriteRenameTarget,
         })
       } else {
-        configStore.setTemplate(name, template, { replace: true })
+        configStore.setTemplate(name, sanitized, { replace: true })
       }
     })
     toast(t('templates.messages.saved'))
     emit('saved', name)
     visible.value = false
   } catch (e) {
-    if (e === 'cancel') {
+    if (e === 'cancel' || e === 'close') {
       return
     }
 

@@ -7,6 +7,46 @@
 
 <template>
   <div class="status-page">
+    <!-- 远程公告栏 -->
+    <section
+      v-if="hasAnnouncement"
+      :class="['policy-banner', `policy-banner--${announcementLevel}`]"
+    >
+      <div class="policy-banner-head">
+        <Megaphone :size="16" />
+        <strong>{{ announcement?.title || t('status.policy.announcement_title') }}</strong>
+      </div>
+      <p v-if="announcement?.message" class="policy-banner-msg">{{ announcement.message }}</p>
+      <button
+        v-if="announcement?.action_url"
+        type="button"
+        class="policy-banner-action"
+        @click="handleAnnouncementAction"
+      >
+        {{ announcement.action_label || t('status.policy.open_link') }}
+      </button>
+    </section>
+
+    <!-- 远程控制拦截提示 -->
+    <section
+      v-if="policyStatus && !policyStatus.allowed"
+      class="policy-banner policy-banner--error"
+    >
+      <div class="policy-banner-head">
+        <ShieldAlert :size="16" />
+        <strong>{{ policyStateLabel }}</strong>
+      </div>
+      <p class="policy-banner-msg">{{ policyStatus.reason }}</p>
+      <button
+        type="button"
+        class="policy-banner-action"
+        :disabled="policyRefreshing"
+        @click="handleRefreshPolicy"
+      >
+        {{ policyRefreshing ? t('status.policy.syncing') : t('status.policy.sync_now') }}
+      </button>
+    </section>
+
     <!-- M3 Tonal Hero Card -->
     <section class="hero-card">
       <div class="hero-header">
@@ -85,6 +125,35 @@
         </div>
       </div>
 
+      <div class="info-row">
+        <div class="info-row-left">
+          <span class="info-icon-pill"><Radio :size="17" /></span>
+          <div class="info-text">
+            <span class="info-title">{{ t('status.policy.title') }}</span>
+            <span class="info-sub">{{ policySummaryText }}</span>
+          </div>
+        </div>
+        <div class="policy-row-right">
+          <span
+            :class="[
+              'policy-pill',
+              policyStatus?.allowed ? 'policy-pill--ok' : 'policy-pill--warn',
+            ]"
+          >
+            {{ policyStateLabel }}
+          </span>
+          <button
+            type="button"
+            class="policy-refresh-btn"
+            :title="t('status.policy.sync_now')"
+            :disabled="policyRefreshing"
+            @click="handleRefreshPolicy"
+          >
+            <RefreshCw :size="15" :class="{ 'spin-icon': policyRefreshing }" />
+          </button>
+        </div>
+      </div>
+
       <button
         type="button"
         class="info-row info-row--clickable"
@@ -106,8 +175,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onActivated, ref } from 'vue'
-import { ChevronRight, Cpu, FileText, FolderCog, Info, Shield, Smartphone } from '@lucide/vue'
+import { computed, defineAsyncComponent, inject, onActivated, onMounted, ref } from 'vue'
+import {
+  ChevronRight,
+  Cpu,
+  FileText,
+  FolderCog,
+  Info,
+  Megaphone,
+  Radio,
+  RefreshCw,
+  Shield,
+  ShieldAlert,
+  Smartphone,
+} from '@lucide/vue'
+import { toast } from 'kernelsu-alt'
+import type { PolicyStatusSnapshot } from '../types'
+import { loadPolicyStatus, openExternalUrl, requestPolicyRefresh } from '../utils/policy'
 import {
   MODULE_AUTHOR,
   MODULE_CONFIG_PATH,
@@ -124,6 +208,74 @@ const configStore = useConfigStore()
 const { t } = useI18n()
 const navigateToPage = inject(NAVIGATE_TO_PAGE_KEY, undefined)
 const followDialogVisible = ref(false)
+const policyStatus = ref<PolicyStatusSnapshot | null>(null)
+const policyRefreshing = ref(false)
+
+const announcement = computed(() => policyStatus.value?.announcement)
+const hasAnnouncement = computed(() =>
+  Boolean(announcement.value && (announcement.value.title || announcement.value.message))
+)
+const announcementLevel = computed(() => {
+  const lv = announcement.value?.level
+  return lv === 'warning' || lv === 'error' ? lv : 'info'
+})
+
+const policyStateLabel = computed(() => {
+  const st = policyStatus.value?.state
+  if (!st) return t('status.policy.state_unknown')
+  const key = `status.policy.state_${st}`
+  const translated = t(key)
+  return translated === key ? st : translated
+})
+
+const policySummaryText = computed(() => {
+  if (!policyStatus.value) return t('status.policy.not_synced_yet')
+  const seq = policyStatus.value.seq
+  const syncAt = policyStatus.value.last_sync_at
+    ? new Date(policyStatus.value.last_sync_at * 1000).toLocaleString()
+    : '--'
+  return `seq #${seq} · ${syncAt}`
+})
+
+async function refreshPolicySnapshot() {
+  policyStatus.value = await loadPolicyStatus()
+}
+
+async function handleRefreshPolicy() {
+  if (policyRefreshing.value) return
+  policyRefreshing.value = true
+  try {
+    const res = await requestPolicyRefresh()
+    if (res.status) {
+      policyStatus.value = res.status
+    }
+    if (res.outcome === 'updated') {
+      toast(t('status.policy.sync_success'))
+    } else if (res.outcome === 'failed') {
+      toast(t('status.policy.sync_failed', { error: res.error || 'unknown' }))
+    } else if (res.outcome === 'timeout') {
+      toast(t('status.policy.sync_timeout'))
+    } else if (res.outcome === 'trigger_error') {
+      toast(t('status.policy.trigger_failed', { error: res.error || 'unknown' }))
+    }
+  } finally {
+    policyRefreshing.value = false
+  }
+}
+
+async function handleAnnouncementAction() {
+  const url = announcement.value?.action_url
+  if (url) {
+    await openExternalUrl(url)
+  }
+}
+
+onMounted(() => {
+  void refreshPolicySnapshot()
+})
+onActivated(() => {
+  void refreshPolicySnapshot()
+})
 
 const moduleVersion = computed(() => configStore.moduleVersion)
 const configReady = computed(() => configStore.configReady)
@@ -157,10 +309,6 @@ const templateCountDisplay = computed(() =>
 function goTo(pageId: PageId) {
   navigateToPage?.(pageId)
 }
-
-onActivated(() => {
-  // KeepAlive hook
-})
 </script>
 
 <style scoped>
@@ -289,6 +437,105 @@ onActivated(() => {
     border-color 0.15s ease,
     transform 0.12s ease;
   -webkit-tap-highlight-color: transparent;
+}
+
+.policy-banner {
+  padding: 0.85rem 1rem;
+  border-radius: 1.125rem;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-low);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.policy-banner--info {
+  border-color: color-mix(in srgb, var(--md-primary) 35%, var(--md-outline-variant));
+  background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surface-container-low));
+}
+
+.policy-banner--warning {
+  border-color: color-mix(in srgb, #d97706 40%, var(--md-outline-variant));
+  background: color-mix(in srgb, #d97706 10%, var(--md-surface-container-low));
+}
+
+.policy-banner--error {
+  border-color: color-mix(in srgb, var(--md-error) 45%, var(--md-outline-variant));
+  background: color-mix(in srgb, var(--md-error) 10%, var(--md-surface-container-low));
+}
+
+.policy-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  color: var(--md-on-surface);
+}
+
+.policy-banner-msg {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--md-on-surface-variant);
+}
+
+.policy-banner-action {
+  align-self: flex-start;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.policy-row-right {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.policy-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+}
+
+.policy-pill--ok {
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: #16a34a;
+}
+
+.policy-pill--warn {
+  background: color-mix(in srgb, var(--md-error) 14%, transparent);
+  color: var(--md-error);
+}
+
+.policy-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+
+.spin-icon {
+  animation: status-spin 0.9s linear infinite;
+}
+
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .kpi-card:hover {

@@ -165,6 +165,7 @@ import { Moon, Globe, Bug, FileUp, Trash2 } from '@lucide/vue'
 import { useConfigStore } from '../stores/config'
 import { useSettingsStore } from '../stores/settings'
 import { useI18n } from '../utils/i18n'
+import { sanitizeTemplate } from '../utils/config'
 import { toast } from 'kernelsu-alt'
 import { useLazyMessageBox } from '../utils/elementPlus'
 import type { Template } from '../types'
@@ -305,9 +306,14 @@ async function saveConvertedTemplate() {
   }
   const template = convertedTemplate.value
   if (!template) return
+  const sanitized = sanitizeTemplate(template)
+  if (Object.keys(sanitized).length === 0) {
+    toast(t('templates.messages.empty_template'))
+    return
+  }
 
   try {
-    if (configStore.getTemplates()[name]) {
+    if (Object.prototype.hasOwnProperty.call(configStore.getTemplates(), name)) {
       const messageBox = await getMessageBox()
       await messageBox.confirm(
         t('templates.online.messages.exists_confirm', { name }),
@@ -320,11 +326,11 @@ async function saveConvertedTemplate() {
       )
     }
 
-    await configStore.saveConfig(() => configStore.setTemplate(name, template, { replace: true }))
+    await configStore.saveConfig(() => configStore.setTemplate(name, sanitized, { replace: true }))
     toast(t('settings.messages.template_saved'))
     convertDialogVisible.value = false
   } catch (err) {
-    if (err === 'cancel') return
+    if (err === 'cancel' || err === 'close') return
     toast(
       `${t('settings.messages.save_failed')}: ${err instanceof Error ? err.message : String(err)}`
     )

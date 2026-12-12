@@ -1,5 +1,11 @@
 # 📝 Changelog
 
+## ⬆️[MorphKit v1.2.0] - 2026-12-12
+- **Built-in Offline Template Library**: Bundled 916 device templates with category/brand chips and instant 0ms search, removing all online template network requests
+- **Admin Remote Policy & Ed25519 Anti-Tamper**: Added offline-signed Ed25519 remote policy enforcement (global kill switch, version gating, feature toggles, and announcements) with compile-time obfuscated pubkey/mirrors and anti-replay `seq`
+- **WebUI Announcement & Policy Status**: Added remote announcement banner, policy status indicator, and manual sync trigger on the Status page
+- **Config Reliability & Automated Regression Tests**: Added runtime config schema validation, temp-file readback verification, persistent backup-recovery protection banner, duplicate/empty template guards, full TOML order preservation, and 7 automated regression test suites
+
 ## ⬆️[MorphKit v1.1.1] - 2026-12-11
 
 ### ⚡ Performance & Codebase Slimming

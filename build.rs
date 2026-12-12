@@ -22,10 +22,13 @@ fn main() {
     println!("cargo:rerun-if-changed=.git/HEAD");
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=Cargo.toml");
+    println!("cargo:rerun-if-changed=policy/pubkey.hex");
+    println!("cargo:rerun-if-env-changed=MORPHKIT_POLICY_PUBKEY");
 
     emit_build_ident();
 
     let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR must be set by cargo");
+    emit_policy_embedded(&out_dir);
 
     // 两个接口同属 android.app 包，一次生成避免重复 pub mod android::app。
     // 必须 async support（rsbinder 0.5.3 的 declare_binder_interface! 在 async
@@ -64,4 +67,82 @@ fn git_output(args: &[&str]) -> Option<String> {
         return None;
     }
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn decode_hex_32(hex: &str) -> [u8; 32] {
+    let s = hex.trim();
+    assert!(s.len() == 64, "policy pubkey must be 64 hex chars");
+    let mut out = [0u8; 32];
+    for (i, byte) in out.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&s[i * 2..i * 2 + 2], 16)
+            .expect("invalid hex in policy pubkey");
+    }
+    out
+}
+
+fn emit_policy_embedded(out_dir: &str) {
+    let pubkey_hex = std::env::var("MORPHKIT_POLICY_PUBKEY")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| {
+            std::fs::read_to_string("policy/pubkey.hex")
+                .expect("missing policy/pubkey.hex or MORPHKIT_POLICY_PUBKEY")
+        });
+
+    let pk = decode_hex_32(&pubkey_hex);
+    let checksum = fnv1a_64(&pk);
+
+    let mask_a: [u8; 16] = [
+        0x5a, 0xc3, 0x19, 0x84, 0xe7, 0x2b, 0x61, 0x9f,
+        0x3d, 0xb2, 0x48, 0x76, 0xa5, 0x0e, 0xd4, 0x81,
+    ];
+    let mask_b: [u8; 16] = [
+        0x91, 0x4f, 0x72, 0xc8, 0x16, 0xe3, 0x5d, 0x29,
+        0x8b, 0x64, 0xfa, 0x07, 0x3c, 0xd1, 0x42, 0xbe,
+    ];
+
+    let mut part_a = [0u8; 16];
+    let mut part_b = [0u8; 16];
+    for i in 0..16 {
+        part_a[i] = pk[i] ^ mask_a[i];
+        part_b[i] = pk[i + 16] ^ mask_b[i];
+    }
+
+    let urls = [
+        "https://raw.githubusercontent.com/wbsian/MorphKit/main/policy/control.json",
+        "https://cdn.jsdelivr.net/gh/wbsian/MorphKit@main/policy/control.json",
+        "https://fastly.jsdelivr.net/gh/wbsian/MorphKit@main/policy/control.json",
+    ];
+    let url_mask: u8 = 0x5d;
+
+    let mut code = String::new();
+    code.push_str(&format!("const KEY_CHECKSUM: u64 = 0x{checksum:016x};\n"));
+    code.push_str(&format!("const KEY_PART_A: [u8; 16] = {part_a:?};\n"));
+    code.push_str(&format!("const KEY_MASK_A: [u8; 16] = {mask_a:?};\n"));
+    code.push_str(&format!("const KEY_PART_B: [u8; 16] = {part_b:?};\n"));
+    code.push_str(&format!("const KEY_MASK_B: [u8; 16] = {mask_b:?};\n"));
+    code.push_str(&format!("const URL_MASK: u8 = 0x{url_mask:02x};\n"));
+    code.push_str("const POLICY_URLS_ENC: &[&[u8]] = &[\n");
+    for (idx, u) in urls.iter().enumerate() {
+        let enc: Vec<u8> = u
+            .as_bytes()
+            .iter()
+            .enumerate()
+            .map(|(i, b)| b ^ url_mask.wrapping_add((i as u8).wrapping_mul(7)).wrapping_add(idx as u8))
+            .collect();
+        code.push_str(&format!("    &{enc:?},\n"));
+    }
+    code.push_str("];\n");
+
+    std::fs::write(PathBuf::from(out_dir).join("policy_embedded.rs"), code)
+        .expect("failed to write policy_embedded.rs");
 }

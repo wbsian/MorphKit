@@ -5,16 +5,21 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Config, Template, AppConfig } from '../types'
-import { readFile, writeFile, fileExists, mkdir, getModuleInfo } from '../utils/ksu'
-import { parse as parseToml, stringify as stringifyToml } from 'smol-toml'
+import { readFile, writeFile, getFileState, mkdir, getModuleInfo } from '../utils/ksu'
+import { parse as parseToml } from 'smol-toml'
 import { anyConfigApplies, resolvePackageConfig, resolvePackageMatches } from '../utils/package'
 import { toast } from 'kernelsu-alt'
 import { useI18n } from '../utils/i18n'
 import {
+  extractTemplateOrderFromToml,
   mergeAppConfigWithExisting,
   mergeTemplateWithExisting,
   sanitizeConfigForSave,
+  stringifyConfigWithOrder,
+  validateConfigShape,
 } from '../utils/config'
+
+export type ConfigLoadState = 'idle' | 'loading' | 'ready' | 'recovered' | 'error'
 
 import {
   MODULE_CONFIG_DIR,
@@ -43,6 +48,13 @@ export const useConfigStore = defineStore('config', () => {
   const error = ref<string | null>(null)
   const bootstrapping = ref(false)
   const configReady = ref(false)
+  const configLoadState = ref<ConfigLoadState>('idle')
+  const backupOverwriteConfirmed = ref(false)
+  const canSaveConfig = computed(
+    () =>
+      configLoadState.value === 'ready' ||
+      (configLoadState.value === 'recovered' && backupOverwriteConfirmed.value)
+  )
   const moduleMetaReady = ref(false)
   const templateOrder = ref<string[]>([])
   const { t } = useI18n()
@@ -65,13 +77,28 @@ export const useConfigStore = defineStore('config', () => {
     }
   }
 
-  function rebuildTemplateOrder() {
-    templateOrder.value = Object.keys(config.value.templates || {})
+  function rebuildTemplateOrder(preferredOrder?: string[]) {
+    const templateKeys = Object.keys(config.value.templates || {})
+    if (!preferredOrder || preferredOrder.length === 0) {
+      templateOrder.value = templateKeys
+      return
+    }
+    const keySet = new Set(templateKeys)
+    const ordered = preferredOrder.filter((k) => keySet.has(k))
+    const seen = new Set(ordered)
+    for (const k of templateKeys) {
+      if (!seen.has(k)) {
+        ordered.push(k)
+      }
+    }
+    templateOrder.value = ordered
   }
 
   // 加载配置文件
-  async function loadConfig() {
+  async function loadConfig(): Promise<boolean> {
     loading.value = true
+    configLoadState.value = 'loading'
+    backupOverwriteConfirmed.value = false
     error.value = null
     try {
       let content: string | null = null
@@ -83,20 +110,26 @@ export const useConfigStore = defineStore('config', () => {
       }
 
       if (content && content.trim().length > 0) {
-        config.value = parseToml(content) as Config
-        rebuildTemplateOrder()
+        const parsed = parseToml(content)
+        validateConfigShape(parsed)
+        config.value = parsed
+        rebuildTemplateOrder(extractTemplateOrderFromToml(content))
         saveConfigBackup(content)
-        return
+        configLoadState.value = 'ready'
+        configReady.value = true
+        return true
       }
 
-      const exists = await fileExists(CONFIG_PATH)
-      if (!exists && (!content || content.trim().length === 0)) {
-        // 创建默认配置
+      const fileState = await getFileState(CONFIG_PATH)
+      if (fileState === 'missing' && (!content || content.trim().length === 0)) {
+        // 仅当确认文件不存在时才创建默认配置
         await mkdir(MODULE_CONFIG_DIR)
         config.value = {}
-        rebuildTemplateOrder()
+        rebuildTemplateOrder([])
         await saveConfig()
-        return
+        configLoadState.value = 'ready'
+        configReady.value = true
+        return true
       }
 
       throw new Error(t('config.load_failed'))
@@ -105,25 +138,57 @@ export const useConfigStore = defineStore('config', () => {
       const backup = loadConfigBackup()
       if (backup) {
         try {
-          config.value = parseToml(backup) as Config
-          rebuildTemplateOrder()
+          const parsedBackup = parseToml(backup)
+          validateConfigShape(parsedBackup)
+          config.value = parsedBackup
+          rebuildTemplateOrder(extractTemplateOrderFromToml(backup))
           error.value = null
+          configLoadState.value = 'recovered'
+          configReady.value = true
+          backupOverwriteConfirmed.value = false
           toast(t('config.backup_used'))
-          return
+          return true
         } catch {
           // fallthrough
         }
       }
+      configLoadState.value = 'error'
+      configReady.value = false
       toast(t('config.backup_failed'))
+      return false
     } finally {
       loading.value = false
     }
   }
 
+  function confirmRecoveredOverwrite() {
+    if (configLoadState.value === 'recovered') {
+      backupOverwriteConfirmed.value = true
+    }
+  }
+
   // 保存配置文件
-  async function saveConfig(update?: () => void) {
-    if (saving.value || (update && !configReady.value)) {
+  async function saveConfig(update?: () => void, options?: { allowRecoveredOverwrite?: boolean }) {
+    if (saving.value) {
       throw new Error(t('config.save_busy'))
+    }
+    if (update) {
+      if (
+        configLoadState.value === 'recovered' &&
+        !backupOverwriteConfirmed.value &&
+        !options?.allowRecoveredOverwrite
+      ) {
+        throw new Error(t('config.save_blocked_recovered'))
+      }
+      if (configLoadState.value === 'error') {
+        throw new Error(t('config.save_blocked_error'))
+      }
+      if (
+        !configReady.value ||
+        (configLoadState.value !== 'ready' && configLoadState.value !== 'recovered')
+      ) {
+        throw new Error(t('config.save_busy'))
+      }
     }
 
     saving.value = true
@@ -132,6 +197,7 @@ export const useConfigStore = defineStore('config', () => {
       const previous = config.value
       const previousOrder = templateOrder.value
       let configToSave: Config
+      let nextOrder: string[]
       try {
         // Config mutators replace whole app/template entries. Copy their containers for the edit.
         config.value = {
@@ -141,13 +207,13 @@ export const useConfigStore = defineStore('config', () => {
         }
         templateOrder.value = [...previousOrder]
         update?.()
+        nextOrder = [...templateOrder.value]
         configToSave = sanitizeConfigForSave(config.value)
       } finally {
         config.value = previous
         templateOrder.value = previousOrder
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let content = stringifyToml(configToSave as any)
+      let content = stringifyConfigWithOrder(configToSave, nextOrder)
       if (!content || content.trim().length === 0) {
         // 空配置也需保持文件非空（写后校验与下次加载都按内容非空判断），用注释占位，不写任何键
         content = '# 空配置，全部使用模块默认值\n'
@@ -155,14 +221,19 @@ export const useConfigStore = defineStore('config', () => {
 
       await writeFile(CONFIG_PATH, content)
 
-      const verifyContent = import.meta.env.DEV ? content : await readFile(CONFIG_PATH)
+      const verifyContent = import.meta.env?.DEV ? content : await readFile(CONFIG_PATH)
       if (verifyContent.trim() !== content.trim()) {
         throw new Error(t('config.save_verify_failed'))
       }
 
-      config.value = parseToml(verifyContent) as Config
-      rebuildTemplateOrder()
+      const parsedVerified = parseToml(verifyContent)
+      validateConfigShape(parsedVerified)
+      config.value = parsedVerified
+      rebuildTemplateOrder(extractTemplateOrderFromToml(verifyContent))
       saveConfigBackup(verifyContent)
+      configLoadState.value = 'ready'
+      configReady.value = true
+      backupOverwriteConfirmed.value = false
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e)
       throw e
@@ -214,9 +285,13 @@ export const useConfigStore = defineStore('config', () => {
     if (!bootstrapPromise) {
       bootstrapping.value = true
       bootstrapPromise = Promise.allSettled([
-        loadConfig().finally(() => {
-          configReady.value = true
-        }),
+        loadConfig()
+          .then((ok) => {
+            configReady.value = ok
+          })
+          .catch(() => {
+            configReady.value = false
+          }),
         loadModuleVersion().finally(() => {
           moduleMetaReady.value = true
         }),
@@ -457,6 +532,9 @@ export const useConfigStore = defineStore('config', () => {
     error,
     bootstrapping,
     configReady,
+    configLoadState,
+    backupOverwriteConfirmed,
+    canSaveConfig,
     moduleMetaReady,
     // Computed 属性（自动缓存）
     templates,
@@ -467,6 +545,7 @@ export const useConfigStore = defineStore('config', () => {
     // 函数
     bootstrap,
     loadConfig,
+    confirmRecoveredOverwrite,
     saveConfig,
     loadModuleVersion,
     getTemplates,

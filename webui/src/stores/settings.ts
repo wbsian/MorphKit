@@ -3,8 +3,8 @@
 // Device Faker: https://github.com/Seyud/device_faker
 
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
-import type { OnlineTemplateSource, Settings } from '../types'
+import { computed, ref, watch } from 'vue'
+import type { Settings } from '../types'
 import { STORAGE_KEYS } from '../constants/module'
 
 const SETTINGS_KEY = STORAGE_KEYS.settings
@@ -14,86 +14,68 @@ export const useSettingsStore = defineStore('settings', () => {
     theme: 'system',
     language: 'system',
     showSystemApps: false,
-    onlineTemplateSource: 'gitee',
   })
 
-  // 加载设置
   function loadSettings() {
-    const stored = localStorage.getItem(SETTINGS_KEY)
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored) as Partial<Settings>
-        settings.value = {
-          theme: 'system',
-          language: 'system',
-          showSystemApps: false,
-          onlineTemplateSource: 'gitee',
-          ...parsed,
-        }
-      } catch {
-        // 使用默认设置
+    try {
+      const stored = localStorage.getItem(SETTINGS_KEY)
+      if (!stored) return
+
+      const parsed = JSON.parse(stored) as Record<string, unknown>
+      if (!parsed || typeof parsed !== 'object') return
+
+      settings.value = {
+        theme:
+          parsed.theme === 'system' || parsed.theme === 'light' || parsed.theme === 'dark'
+            ? parsed.theme
+            : 'system',
+        language:
+          parsed.language === 'system' ||
+          parsed.language === 'zh' ||
+          parsed.language === 'en' ||
+          parsed.language === 'tr'
+            ? parsed.language
+            : 'system',
+        showSystemApps: parsed.showSystemApps === true,
       }
+    } catch {
+      // 使用默认设置
     }
   }
 
-  // 保存设置
   function saveSettings() {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings.value))
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings.value))
+    } catch (error) {
+      console.warn('Failed to persist settings:', error)
+    }
   }
 
-  // 主题设置
-  const theme = ref<'system' | 'light' | 'dark'>('system')
-
+  const theme = computed(() => settings.value.theme)
   function setTheme(newTheme: 'system' | 'light' | 'dark') {
     settings.value.theme = newTheme
-    theme.value = newTheme
-    saveSettings()
   }
 
-  // 语言设置
-  const language = ref<'system' | 'zh' | 'en' | 'tr'>('system')
-
+  const language = computed(() => settings.value.language)
   function setLanguage(newLanguage: 'system' | 'zh' | 'en' | 'tr') {
     settings.value.language = newLanguage
-    language.value = newLanguage
-    saveSettings()
   }
 
-  const showSystemApps = ref(false)
-
+  const showSystemApps = computed(() => settings.value.showSystemApps)
   function setShowSystemApps(enabled: boolean) {
     settings.value.showSystemApps = enabled
-    showSystemApps.value = enabled
-    saveSettings()
   }
 
-  const onlineTemplateSource = ref<OnlineTemplateSource>('gitee')
-
-  function setOnlineTemplateSource(source: OnlineTemplateSource) {
-    settings.value.onlineTemplateSource = source
-    onlineTemplateSource.value = source
-    saveSettings()
-  }
-
-  // 监听设置变化
-  watch(settings, saveSettings, { deep: true })
-
-  // 初始化
   loadSettings()
-  theme.value = settings.value.theme
-  language.value = settings.value.language
-  showSystemApps.value = settings.value.showSystemApps
-  onlineTemplateSource.value = settings.value.onlineTemplateSource
+  watch(settings, saveSettings, { deep: true })
 
   return {
     settings,
     theme,
     language,
     showSystemApps,
-    onlineTemplateSource,
     setTheme,
     setLanguage,
     setShowSystemApps,
-    setOnlineTemplateSource,
   }
 })

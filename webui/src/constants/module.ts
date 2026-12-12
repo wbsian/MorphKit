@@ -17,6 +17,9 @@ export const MODULE_UPSTREAM_URL = 'https://github.com/Seyud/device_faker'
 export const MODULE_DATA_DIR = `/data/adb/${MODULE_ID}`
 export const MODULE_CONFIG_DIR = `${MODULE_DATA_DIR}/config`
 export const MODULE_CONFIG_PATH = `${MODULE_CONFIG_DIR}/config.toml`
+export const MODULE_POLICY_DIR = `${MODULE_DATA_DIR}/policy`
+export const MODULE_POLICY_STATUS_PATH = `${MODULE_POLICY_DIR}/status.json`
+export const MODULE_POLICY_TRIGGER_PATH = `${MODULE_POLICY_DIR}/refresh.trigger`
 
 export const MODULE_PROP_FALLBACK_PATHS = [
   `/data/adb/modules/${MODULE_ID}/module.prop`,
@@ -26,8 +29,6 @@ export const MODULE_PROP_FALLBACK_PATHS = [
 export const STORAGE_KEYS = {
   settings: `${MODULE_ID}_settings`,
   configBackup: `${MODULE_ID}_config_backup_v1`,
-  onlineTemplatesSnapshot: `${MODULE_ID}_online_templates_snapshot_v2`,
-  onlineTemplatesDetailPrefix: `${MODULE_ID}_online_templates_details_v2`,
 } as const
 
 export const NAVIGATE_TO_PAGE_KEY: InjectionKey<(pageId: PageId) => void> = Symbol(

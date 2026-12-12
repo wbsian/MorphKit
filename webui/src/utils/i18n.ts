@@ -29,6 +29,19 @@ export const messages = {
       save_busy: '配置正在加载或保存，请稍后重试',
       backup_used: '已使用本地备份恢复配置',
       backup_failed: '本地备份不可用，配置加载失败',
+      save_blocked_recovered: '当前处于本地备份恢复状态，请先重新读取设备配置或确认使用备份保存',
+      save_blocked_error: '配置加载失败，当前为只读状态以防止覆盖原有配置',
+      recovered_banner_title: '正在使用本地备份配置',
+      recovered_banner_desc: '设备上的配置文件可能更新，已暂禁保存以防覆盖。',
+      recovered_banner_unlocked_desc: '已确认以本地备份覆盖保存，保存后将恢复正常状态。',
+      error_banner_title: '设备配置读取失败（只读保护）',
+      error_banner_desc: '为防止空配置覆盖原有数据，当前已禁止保存，请重新读取。',
+      reload_from_device: '重新读取',
+      reload_success: '已重新读取设备配置',
+      confirm_use_backup: '确认使用备份保存',
+      confirm_use_backup_dialog:
+        '设备上的配置文件可能比本地备份更新，继续保存将使用当前备份内容覆盖设备配置。确定继续吗？',
+      backup_overwrite_enabled: '已解锁备份保存，请谨慎操作',
     },
     nav: {
       home: '主页',
@@ -40,6 +53,26 @@ export const messages = {
       title: '主页',
       description: '按应用配置机型与系统属性。修改配置后，重启目标应用即可生效。',
       config_path: '配置文件路径',
+      policy: {
+        title: '远程控制策略',
+        announcement_title: '管理员公告',
+        open_link: '查看详情',
+        sync_now: '立即同步策略',
+        syncing: '同步中...',
+        sync_success: '策略同步成功',
+        sync_failed: '策略同步失败：{error}',
+        sync_timeout: '同步等待超时，请稍后刷新查看',
+        trigger_failed: '无法触发同步：{error}',
+        not_synced_yet: '等待首次同步',
+        state_active: '已启用',
+        state_pending_sync: '待首次同步',
+        state_disabled: '已远程停用',
+        state_expired: '签名已过期',
+        state_cache_expired: '离线已过期',
+        state_version_blocked: '版本受限',
+        state_clock_skew: '时间异常',
+        state_unknown: '未同步',
+      },
       build_id: '构建标识',
       about: '关于 {name}',
       about_details: '作者 {author} · 项目仓库与 GPL-3.0 许可',
@@ -82,7 +115,7 @@ export const messages = {
     templates: {
       title: '机型模板',
       actions: {
-        online: '在线模板',
+        online: '内置机型库',
         new: '新建模板',
         transfer: '导入/导出',
         export: '导出',
@@ -161,9 +194,12 @@ export const messages = {
         rename_overwrite_title: '覆盖现有模板',
         rename_overwrite_confirm:
           '要将模板 "{oldName}" 重命名为 "{newName}"，目标名称已存在，是否覆盖？',
+        overwrite_title: '覆盖现有模板',
+        overwrite_confirm: '模板 "{name}" 已存在，是否覆盖？',
       },
       messages: {
         name_required: '请输入模板名称',
+        empty_template: '请至少填写一个有效配置项或绑定一个应用',
         saved: '模板已保存',
         deleted: '模板已删除',
         export_copy_success: '模板导出内容已复制',
@@ -199,9 +235,11 @@ export const messages = {
         transcend: '破限设备',
       },
       online: {
-        title: '在线模板库',
+        title: '内置机型库',
+        imported_badge: '已导入',
+        all_brands: '全部品牌',
         subtitle: '先加载索引，再分批补齐全部模板详情，支持缓存和失败重试',
-        loading: '正在加载在线模板...',
+        loading: '正在加载内置机型库...',
         retry: '重试',
         retry_failed: '重试失败项',
         retry_detail: '重试详情',
@@ -237,7 +275,7 @@ export const messages = {
           failed: '失败',
         },
         toasts: {
-          start_loading: '开始加载在线模板...',
+          start_loading: '开始加载内置机型库...',
           fetching_list: '正在获取模板列表...',
           got_templates: '获取到 {count} 个模板',
           no_templates_toast: '未找到任何模板，可能是网络问题或 API 限流',
@@ -463,6 +501,23 @@ export const messages = {
       save_busy: 'Configuration is loading or saving. Try again in a moment.',
       backup_used: 'Recovered configuration from local backup',
       backup_failed: 'Local backup unavailable, configuration load failed',
+      save_blocked_recovered:
+        'Using local backup recovery. Reload from device or confirm backup overwrite before saving.',
+      save_blocked_error: 'Configuration failed to load; saving is disabled to prevent data loss.',
+      recovered_banner_title: 'Using Local Backup',
+      recovered_banner_desc:
+        'The configuration on device may be newer. Saving is paused to avoid overwriting it.',
+      recovered_banner_unlocked_desc:
+        'Backup overwrite confirmed. Saving will overwrite the device configuration.',
+      error_banner_title: 'Configuration Load Failed (Read-Only)',
+      error_banner_desc:
+        'Saving is disabled to prevent overwriting existing data. Please reload from device.',
+      reload_from_device: 'Reload',
+      reload_success: 'Reloaded configuration from device',
+      confirm_use_backup: 'Confirm Backup Save',
+      confirm_use_backup_dialog:
+        'The configuration on your device may be newer than this local backup. Continuing will overwrite the device file. Continue?',
+      backup_overwrite_enabled: 'Backup overwrite unlocked',
     },
     nav: {
       home: 'Home',
@@ -475,6 +530,26 @@ export const messages = {
       description:
         'Set device models and system properties per app. Restart the target app to apply changes.',
       config_path: 'Configuration file',
+      policy: {
+        title: 'Remote Policy',
+        announcement_title: 'Announcement',
+        open_link: 'Open Link',
+        sync_now: 'Sync Policy',
+        syncing: 'Syncing...',
+        sync_success: 'Policy synced',
+        sync_failed: 'Policy sync failed: {error}',
+        sync_timeout: 'Sync timed out, please refresh later',
+        trigger_failed: 'Failed to trigger sync: {error}',
+        not_synced_yet: 'Waiting for first sync',
+        state_active: 'Active',
+        state_pending_sync: 'Pending Sync',
+        state_disabled: 'Disabled Remotely',
+        state_expired: 'Signature Expired',
+        state_cache_expired: 'Cache Expired',
+        state_version_blocked: 'Version Blocked',
+        state_clock_skew: 'Clock Skew',
+        state_unknown: 'Unknown',
+      },
       build_id: 'Build ID',
       about: 'About {name}',
       about_details: 'By {author} · Repository and GPL-3.0 license',
@@ -516,7 +591,7 @@ export const messages = {
     templates: {
       title: 'Device Templates',
       actions: {
-        online: 'Online Templates',
+        online: 'Built-in',
         new: 'New Template',
         transfer: 'Import/Export',
         export: 'Export',
@@ -595,9 +670,12 @@ export const messages = {
         rename_overwrite_title: 'Overwrite Existing Template',
         rename_overwrite_confirm:
           'Rename template "{oldName}" to "{newName}" and overwrite the existing target?',
+        overwrite_title: 'Overwrite Existing Template',
+        overwrite_confirm: 'Template "{name}" already exists. Overwrite it?',
       },
       messages: {
         name_required: 'Please enter template name',
+        empty_template: 'Please fill in at least one valid field or bind an app',
         saved: 'Template saved',
         deleted: 'Template deleted',
         export_copy_success: 'Template export copied',
@@ -633,10 +711,12 @@ export const messages = {
         transcend: 'Transcend',
       },
       online: {
-        title: 'Online Template Library',
+        title: 'Built-in Templates',
+        imported_badge: 'Imported',
+        all_brands: 'All Brands',
         subtitle:
           'Load the catalog first, then stream all template details in the background with cache reuse and retry support.',
-        loading: 'Loading online templates...',
+        loading: 'Loading built-in templates...',
         retry: 'Retry',
         retry_failed: 'Retry Failed',
         retry_detail: 'Retry Detail',
@@ -672,7 +752,7 @@ export const messages = {
           failed: 'Failed',
         },
         toasts: {
-          start_loading: 'Starting load online templates...',
+          start_loading: 'Loading built-in templates...',
           fetching_list: 'Fetching template list...',
           got_templates: 'Got {count} templates',
           no_templates_toast: 'No templates found, possibly network issue or API rate limit',
@@ -901,6 +981,24 @@ export const messages = {
       save_busy: 'Yapılandırma yükleniyor veya kaydediliyor. Birazdan tekrar deneyin.',
       backup_used: 'Konfigürasyon yerel yedekten kurtarıldı.',
       backup_failed: 'Yerel yedek mevcut değil, konfigürasyon yüklemesi başarısız oldu.',
+      save_blocked_recovered:
+        'Yerel yedek kullanılıyor. Kaydetmeden önce cihazdan yeniden yükleyin veya yedekle üzerine yazmayı onaylayın.',
+      save_blocked_error:
+        'Konfigürasyon yüklenemedi; veri kaybını önlemek için kaydetme devre dışı bırakıldı.',
+      recovered_banner_title: 'Yerel Yedek Kullanılıyor',
+      recovered_banner_desc:
+        'Cihazdaki yapılandırma daha yeni olabilir. Üzerine yazmayı önlemek için kaydetme duraklatıldı.',
+      recovered_banner_unlocked_desc:
+        'Yedekle üzerine yazma onaylandı. Kaydetmek cihaz yapılandırmasının üzerine yazacaktır.',
+      error_banner_title: 'Konfigürasyon Yüklenemedi (Salt Okunur)',
+      error_banner_desc:
+        'Mevcut verilerin üzerine yazılmasını önlemek için kaydetme devre dışı. Lütfen yeniden yükleyin.',
+      reload_from_device: 'Yeniden Yükle',
+      reload_success: 'Cihaz yapılandırması yeniden yüklendi',
+      confirm_use_backup: 'Yedekle Kaydetmeyi Onayla',
+      confirm_use_backup_dialog:
+        'Cihazınızdaki yapılandırma bu yerel yedekten daha yeni olabilir. Devam etmek cihaz dosyasının üzerine yazacaktır. Devam edilsin mi?',
+      backup_overwrite_enabled: 'Yedekle üzerine yazma kilidi açıldı',
     },
     nav: {
       home: 'Ev',
@@ -913,6 +1011,26 @@ export const messages = {
       description:
         'Cihaz modelini ve sistem özelliklerini uygulamaya göre ayarlayın. Değişiklikleri uygulamak için hedef uygulamayı yeniden başlatın.',
       config_path: 'Yapılandırma dosyası',
+      policy: {
+        title: 'Uzaktan Politika',
+        announcement_title: 'Duyuru',
+        open_link: 'Bağlantıyı Aç',
+        sync_now: 'Şimdi Eşitle',
+        syncing: 'Eşitleniyor...',
+        sync_success: 'Politika eşitlendi',
+        sync_failed: 'Politika eşitleme başarısız: {error}',
+        sync_timeout: 'Eşitleme zaman aşımına uğradı',
+        trigger_failed: 'Eşitleme tetiklenemedi: {error}',
+        not_synced_yet: 'İlk eşitleme bekleniyor',
+        state_active: 'Etkin',
+        state_pending_sync: 'Eşitleme Bekleniyor',
+        state_disabled: 'Uzaktan Devre Dışı',
+        state_expired: 'İmza Süresi Doldu',
+        state_cache_expired: 'Önbellek Süresi Doldu',
+        state_version_blocked: 'Sürüm Engellendi',
+        state_clock_skew: 'Saat Hatası',
+        state_unknown: 'Bilinmiyor',
+      },
       build_id: 'Derleme kimliği',
       about: '{name} hakkında',
       about_details: 'Geliştirici: {author} · Proje deposu ve GPL-3.0 lisansı',
@@ -1033,9 +1151,12 @@ export const messages = {
         rename_overwrite_title: 'Mevcut Şablonun Üstüne Yazılıyor',
         rename_overwrite_confirm:
           'Şu an "{oldName}" adlı şablonu "{newName}" olarak yeniden adlandırıp mevcut hedefin üzerine yazmak istiyor musunuz?',
+        overwrite_title: 'Mevcut Şablonun Üstüne Yaz',
+        overwrite_confirm: '"{name}" şablonu zaten mevcut. Üzerine yazılsın mı?',
       },
       messages: {
         name_required: 'Lütfen şablon adını giriniz.',
+        empty_template: 'Lütfen en az bir geçerli alan doldurun veya bir uygulama bağlayın.',
         saved: 'Şablon başarıyla kaydedildi.',
         deleted: 'Şablon başarıyla silindi.',
         export_copy_success: 'Şablon dışa aktarımı kopyalandı',
@@ -1071,10 +1192,12 @@ export const messages = {
         transcend: 'Transcend',
       },
       online: {
-        title: 'Çevrimiçi Şablon Kütüphanesi',
+        title: 'Yerleşik Şablonlar',
+        imported_badge: 'İçe Aktarıldı',
+        all_brands: 'Tüm Markalar',
         subtitle:
           'Önce kataloğu yükleyin, ardından önbellek yeniden kullanımı ve yeniden deneme desteğiyle tüm şablon ayrıntılarını arka planda yayınlayın.',
-        loading: 'Çevrimiçi şablonlar yükleniyor...',
+        loading: 'Yerleşik şablonlar yükleniyor...',
         retry: 'Tekrar Dene',
         retry_failed: 'Tekrar Deneme Başarısız Oldu',
         retry_detail: 'Tekrar Deneme Detayları',

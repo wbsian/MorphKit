@@ -1,0 +1,4 @@
+{
+  "payload": "{\"announcement\":{\"action_label\":\"\",\"action_url\":\"\",\"level\":\"info\",\"message\":\"\",\"title\":\"\"},\"blocked_versions\":[],\"cache_ttl_secs\":86400,\"disabled_features\":[],\"enabled\":true,\"expires_at\":1828611783,\"issued_at\":1797075783,\"min_version\":\"1.2.0\",\"reason\":\"\",\"refresh_interval_secs\":300,\"seq\":1}",
+  "sig": "54cff1a589c5236df3272b768c4cc1b4caefaa979375a892868b051b84bc9a3561f88fd4698b87845695e56339b61ed111926c8d844aa989a58e11f0c92f9702"
+}

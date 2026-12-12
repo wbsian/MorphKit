@@ -152,6 +152,11 @@ async function writeFileViaIo(path: string, content: string): Promise<void> {
   }
 
   writer.close(id)
+  const verified = await readFileViaIo(tempPath).catch(() => null)
+  if (verified === null || verified.trim() !== content.trim()) {
+    io.File(tempPath).delete()
+    throw new Error(`Failed to verify ${tempPath} before rename`)
+  }
   if (!io.File(tempPath).renameTo(path)) {
     io.File(tempPath).delete()
     throw new Error(`Failed to move ${tempPath} to ${path}`)
@@ -188,16 +193,22 @@ async function writeFileViaShell(path: string, content: string): Promise<void> {
   const delimiter = pickHeredocDelimiter(content)
   const escapedPath = escapeShellPath(path)
   const tempPath = escapeShellPath(`${path}.tmp.${Date.now()}`)
-  const script = [
-    `cat << '${delimiter}' > '${tempPath}'`,
+  const parentDir = path.slice(0, path.lastIndexOf('/'))
+  const mkdirCmd = parentDir ? `mkdir -p ${shellQuotePath(parentDir)} && ` : ''
+  const writeScript = [
+    'set -e',
+    `${mkdirCmd}cat << '${delimiter}' > '${tempPath}'`,
     content,
     delimiter,
-    `sync '${tempPath}' || true`,
-    `mv -f '${tempPath}' '${escapedPath}'`,
   ].join('\n')
 
   try {
-    await execCommand(script)
+    await execCommand(writeScript)
+    const written = await execCommand(`cat '${tempPath}'`)
+    if (written.trim() !== content.trim()) {
+      throw new Error('Temp file verification failed before replace')
+    }
+    await execCommand(`set -e\nsync '${tempPath}' || true\nmv -f '${tempPath}' '${escapedPath}'`)
   } catch (err) {
     await execCommand(`rm -f '${tempPath}'`).catch(() => {})
     throw err
@@ -371,20 +382,51 @@ export function getModuleInfo(): KsuModuleInfo | null {
   }
 }
 
-export async function fileExists(path: string): Promise<boolean> {
+export type FileState = 'exists' | 'missing' | 'unknown'
+
+export async function getFileState(path: string): Promise<FileState> {
+  if (import.meta.env?.DEV) {
+    return path.includes('config.toml') || path.includes('module.prop') ? 'exists' : 'missing'
+  }
+
   if (io.support) {
     try {
-      return io.File(path).isFile()
+      const f = io.File(path)
+      if (f.isFile()) return 'exists'
+      // Do not trust !f.exists() alone to return 'missing': parent-dir EACCES also returns false.
     } catch {
-      // fallback to test -f
+      // fallback to shell
     }
   }
+
   try {
-    await execCommand(`test -f ${shellQuotePath(path)}`)
-    return true
+    const q = shellQuotePath(path)
+    const lastSlash = path.lastIndexOf('/')
+    const parentDir = lastSlash > 0 ? path.slice(0, lastSlash) : '/'
+    const p = shellQuotePath(parentDir)
+    const gpSlash = parentDir.lastIndexOf('/')
+    const grandParentDir = gpSlash > 0 ? parentDir.slice(0, gpSlash) : '/'
+    const gp = shellQuotePath(grandParentDir)
+
+    const script = [
+      `if [ -f ${q} ]; then echo EXISTS`,
+      `elif [ -e ${q} ] || [ -L ${q} ]; then echo OTHER`,
+      `elif [ -d ${p} ] && [ -r ${p} ] && [ -x ${p} ] && [ ! -e ${q} ]; then echo MISSING`,
+      `elif [ ! -e ${p} ] && [ -d ${gp} ] && [ -r ${gp} ] && [ -x ${gp} ]; then echo MISSING`,
+      `else echo UNKNOWN; fi`,
+    ].join('; ')
+
+    const out = (await execCommand(script)).trim()
+    if (out === 'EXISTS') return 'exists'
+    if (out === 'MISSING') return 'missing'
+    return 'unknown'
   } catch {
-    return false
+    return 'unknown'
   }
+}
+
+export async function fileExists(path: string): Promise<boolean> {
+  return (await getFileState(path)) === 'exists'
 }
 
 export async function mkdir(path: string): Promise<void> {

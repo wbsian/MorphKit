@@ -72,6 +72,20 @@ pub(super) struct Originals {
     pub(super) orig_density: Option<u32>,
 }
 
+pub(super) fn deactivate_active_session(reason: &str) {
+    let mut guard = SESSIONS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let Some(table) = guard.as_mut() else {
+        return;
+    };
+    if let Some(active_pkg) = table.active.take()
+        && let Some(sess) = table.entries.get_mut(&active_pkg)
+    {
+        deactivate_session(sess, reason);
+    }
+}
+
 pub(super) fn handle_fg_event(top: &[String]) {
     let mut guard = SESSIONS
         .lock()
@@ -125,6 +139,9 @@ pub(super) fn reconcile_fg(table: &mut SessionTable, top: &[String]) {
     }
 
     // 3. 全局已处于干净基线：检查当前 TOP 集合中是否有已登记会话需要激活
+    if !super::policy::is_currently_allowed() {
+        return;
+    }
     for pkg in top {
         if let Some(sess) = table.entries.get_mut(pkg) {
             activate_session(sess);

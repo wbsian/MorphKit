@@ -209,7 +209,9 @@ import {
   parseFirstTemplateFromToml,
   parseTemplatesFromToml,
   stringifyTemplatesToToml,
+  type ParsedTemplates,
 } from '../../utils/templateTransfer'
+import { sanitizeTemplate } from '../../utils/config'
 import { convertPropertyTextToTemplate } from '../../utils/propsToTemplate'
 import type { Template } from '../../types'
 
@@ -245,7 +247,9 @@ const deviceTemplate = ref<Template | null>(null)
 const deviceTemplateName = ref('')
 
 const templatesMap = computed(() => configStore.getTemplates())
-const templateEntries = computed(() => Object.entries(templatesMap.value))
+const templateEntries = computed(() =>
+  configStore.templateEntries.map(({ name, template }) => [name, template] as const)
+)
 
 const importPreview = computed(() => {
   const rawInput = importInput.value.trim()
@@ -257,9 +261,9 @@ const importPreview = computed(() => {
   }
 
   try {
-    const templates = parseTemplatesFromToml(rawInput)
+    const parsed = parseTemplatesFromToml(rawInput)
     return {
-      names: Object.keys(templates),
+      names: parsed.order,
       error: '',
     }
   } catch (error) {
@@ -275,23 +279,25 @@ const exportContent = computed(() => {
     return ''
   }
 
-  const selectedTemplates = selectedExportNames.value.reduce<Record<string, Template>>(
-    (result, name) => {
-      const template = templatesMap.value[name]
-      if (template) {
-        result[name] = template
-      }
-      return result
-    },
-    {}
-  )
+  const selectedSet = new Set(selectedExportNames.value)
+  const orderedNames = templateEntries.value
+    .map(([name]) => name)
+    .filter((name) => selectedSet.has(name))
 
-  if (Object.keys(selectedTemplates).length === 0) {
+  const selectedTemplates = orderedNames.reduce<Record<string, Template>>((result, name) => {
+    const template = templatesMap.value[name]
+    if (template) {
+      result[name] = template
+    }
+    return result
+  }, {})
+
+  if (orderedNames.length === 0) {
     return ''
   }
 
   try {
-    return stringifyTemplatesToToml(selectedTemplates)
+    return stringifyTemplatesToToml(selectedTemplates, orderedNames)
   } catch {
     return ''
   }
@@ -304,9 +310,12 @@ const deviceContent = computed(() => {
   }
 
   try {
-    return stringifyTemplatesToToml({
-      [templateName]: deviceTemplate.value,
-    })
+    return stringifyTemplatesToToml(
+      {
+        [templateName]: deviceTemplate.value,
+      },
+      [templateName]
+    )
   } catch {
     return ''
   }
@@ -351,9 +360,9 @@ async function handleImport() {
     return
   }
 
-  let parsedTemplates: Record<string, Template>
+  let parsed: ParsedTemplates
   try {
-    parsedTemplates = parseTemplatesFromToml(importInput.value)
+    parsed = parseTemplatesFromToml(importInput.value)
   } catch (error) {
     toast(formatTransferError(error))
     return
@@ -362,7 +371,9 @@ async function handleImport() {
   importing.value = true
 
   try {
-    const duplicates = Object.keys(parsedTemplates).filter((name) => name in templatesMap.value)
+    const duplicates = parsed.order.filter((name) =>
+      Object.prototype.hasOwnProperty.call(templatesMap.value, name)
+    )
 
     if (duplicates.length > 0) {
       await confirmOverwrite(
@@ -375,14 +386,17 @@ async function handleImport() {
     }
 
     await configStore.saveConfig(() => {
-      for (const [name, template] of Object.entries(parsedTemplates)) {
-        configStore.setTemplate(name, template, { replace: true })
+      for (const name of parsed.order) {
+        const template = parsed.templates[name]
+        if (template) {
+          configStore.setTemplate(name, template, { replace: true })
+        }
       }
     })
-    toast(t('templates.transfer.import.success', { count: Object.keys(parsedTemplates).length }))
+    toast(t('templates.transfer.import.success', { count: parsed.order.length }))
     visible.value = false
   } catch (error) {
-    if (error === 'cancel') {
+    if (error === 'cancel' || error === 'close') {
       return
     }
 
@@ -475,22 +489,27 @@ async function saveCurrentDeviceTemplate() {
     return
   }
 
+  const sanitized = sanitizeTemplate(deviceTemplate.value)
+  if (Object.keys(sanitized).length === 0) {
+    toast(t('templates.messages.empty_template'))
+    return
+  }
+
   try {
-    if (templateName in templatesMap.value) {
+    if (Object.prototype.hasOwnProperty.call(templatesMap.value, templateName)) {
       await confirmOverwrite(
         t('templates.transfer.device.overwrite_confirm', { name: templateName }),
         t('templates.transfer.device.overwrite_title')
       )
     }
 
-    const template = deviceTemplate.value
     await configStore.saveConfig(() =>
-      configStore.setTemplate(templateName, template, { replace: true })
+      configStore.setTemplate(templateName, sanitized, { replace: true })
     )
     toast(t('templates.transfer.device.save_success'))
     visible.value = false
   } catch (error) {
-    if (error === 'cancel') {
+    if (error === 'cancel' || error === 'close') {
       return
     }
 
@@ -510,7 +529,9 @@ watch(
 )
 
 watch(templateEntries, () => {
-  selectedExportNames.value = selectedExportNames.value.filter((name) => name in templatesMap.value)
+  selectedExportNames.value = selectedExportNames.value.filter((name) =>
+    Object.prototype.hasOwnProperty.call(templatesMap.value, name)
+  )
 })
 </script>
 

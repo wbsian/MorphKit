@@ -2,3 +2,5 @@ output/
 target/
 .cargo/
 .zed/
+*.key
+.morphkit_admin*

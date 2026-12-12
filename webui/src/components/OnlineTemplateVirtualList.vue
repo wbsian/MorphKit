@@ -25,6 +25,9 @@
             <div class="device-title-line">
               <h3 class="device-title">{{ entry.item.displayName }}</h3>
               <span v-if="entry.item.brand" class="device-brand">{{ entry.item.brand }}</span>
+              <span v-if="importedNames?.has(entry.item.name)" class="device-imported">
+                {{ t('templates.online.imported_badge') }}
+              </span>
             </div>
 
             <div
@@ -111,6 +114,7 @@ const ROW_GAP = 6
 const props = defineProps<{
   items: OnlineTemplateRecord[]
   importingIds: string[]
+  importedNames?: Set<string>
   itemHeight?: number
   overscan?: number
 }>()
@@ -286,6 +290,16 @@ defineExpose({
   border-radius: 6px;
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
+}
+
+.device-imported {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.08rem 0.42rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: #16a34a;
 }
 
 .device-tags {

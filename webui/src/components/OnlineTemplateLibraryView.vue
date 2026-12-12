@@ -17,33 +17,7 @@
         <h2 class="bar-title">{{ t('templates.online.title') }}</h2>
         <span class="bar-count">{{ compactProgressLabel }}</span>
       </div>
-
-      <div class="bar-actions">
-        <button
-          v-if="onlineTemplatesStore.failedDetailCount > 0"
-          class="bar-icon-btn"
-          type="button"
-          :title="t('templates.online.retry_failed')"
-          :disabled="onlineTemplatesStore.detailsStatus === 'loading'"
-          @click="onlineTemplatesStore.retryFailedDetails"
-        >
-          <RotateCw :size="15" />
-        </button>
-        <button
-          class="bar-icon-btn"
-          type="button"
-          :title="t('templates.online.refresh')"
-          :disabled="onlineTemplatesStore.isRefreshing"
-          @click="handleRefresh"
-        >
-          <RefreshCw :size="15" :class="{ 'spin-icon': onlineTemplatesStore.isRefreshing }" />
-        </button>
-      </div>
     </header>
-
-    <div v-if="progressPercent > 0 && progressPercent < 100" class="slim-progress">
-      <div class="slim-progress-bar" :style="{ width: `${progressPercent}%` }"></div>
-    </div>
 
     <section class="compact-filters">
       <label class="search-shell">
@@ -65,7 +39,7 @@
           type="button"
           @click="onlineTemplatesStore.setSelectedCategory('all')"
         >
-          {{ t('templates.categories.all') }}
+          {{ t('templates.categories.all') }} ({{ onlineTemplatesStore.categoryCounts.all }})
         </button>
         <button
           v-for="(_, category) in onlineTemplatesStore.templateCategories"
@@ -74,7 +48,9 @@
           type="button"
           @click="onlineTemplatesStore.setSelectedCategory(category)"
         >
-          {{ t(`templates.categories.${category}`) }}
+          {{ t(`templates.categories.${category}`) }} ({{
+            onlineTemplatesStore.categoryCounts[category]
+          }})
         </button>
       </div>
 
@@ -88,30 +64,24 @@
           type="button"
           @click="onlineTemplatesStore.setSelectedBrand(null)"
         >
-          全部品牌
+          {{ t('templates.online.all_brands') }}
         </button>
         <button
-          v-for="brand in onlineTemplatesStore.availableBrands"
-          :key="brand"
-          :class="['brand-chip', { active: onlineTemplatesStore.selectedBrand === brand }]"
+          v-for="brandItem in onlineTemplatesStore.availableBrands"
+          :key="brandItem.name"
+          :class="['brand-chip', { active: onlineTemplatesStore.selectedBrand === brandItem.name }]"
           type="button"
-          @click="onlineTemplatesStore.setSelectedBrand(brand)"
+          @click="onlineTemplatesStore.setSelectedBrand(brandItem.name)"
         >
-          {{ brand }}
+          {{ brandItem.name }} ({{ brandItem.count }})
         </button>
       </div>
     </section>
 
-    <div v-if="onlineTemplatesStore.loadError" class="warning-banner">
-      <TriangleAlert :size="15" />
-      <p>{{ onlineTemplatesStore.loadError }}</p>
-      <button class="inline-action" type="button" @click="onlineTemplatesStore.clearLoadError">
-        {{ t('common.confirm') }}
-      </button>
-    </div>
-
     <div
-      v-if="onlineTemplatesStore.indexStatus === 'loading' && !onlineTemplatesStore.hasAnyData"
+      v-if="
+        onlineTemplatesStore.indexStatus === 'loading' && onlineTemplatesStore.records.length === 0
+      "
       class="full-state"
     >
       <div class="state-card">
@@ -120,16 +90,12 @@
       </div>
     </div>
 
-    <div
-      v-else-if="onlineTemplatesStore.indexStatus === 'error' && !onlineTemplatesStore.hasAnyData"
-      class="full-state"
-    >
+    <div v-else-if="onlineTemplatesStore.indexStatus === 'error'" class="full-state">
       <div class="state-card">
         <CircleAlert :size="22" />
-        <p>{{ t('templates.online.errors.no_templates') }}</p>
-        <button class="bar-btn" type="button" @click="handleRefresh">
-          <RefreshCw :size="15" />
-          {{ t('templates.online.refresh') }}
+        <p>{{ onlineTemplatesStore.loadError || t('templates.online.errors.load_failed') }}</p>
+        <button class="bar-btn" type="button" @click="onlineTemplatesStore.ensureCatalogLoaded()">
+          {{ t('templates.online.retry') }}
         </button>
       </div>
     </div>
@@ -150,7 +116,7 @@
         ref="virtualListRef"
         :items="onlineTemplatesStore.filteredRecords"
         :importing-ids="onlineTemplatesStore.importingIds"
-        @retry="onlineTemplatesStore.retryTemplateDetail"
+        :imported-names="onlineTemplatesStore.importedTemplateNames"
         @import="onlineTemplatesStore.importTemplate"
         @inspect="openPreview"
       />
@@ -159,7 +125,7 @@
     <!-- M3 完整设备信息预览弹窗（点击任意行即可查看全部字段并导入） -->
     <el-dialog
       v-model="previewVisible"
-      :title="previewRecord?.displayName || '设备详情'"
+      :title="previewRecord?.displayName || t('templates.online.title')"
       width="92%"
       :close-on-click-modal="true"
       :append-to-body="true"
@@ -234,18 +200,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import {
-  ArrowLeft,
-  CircleAlert,
-  Database,
-  Download,
-  LoaderCircle,
-  RefreshCw,
-  RotateCw,
-  Search,
-  TriangleAlert,
-  X,
-} from '@lucide/vue'
+import { ArrowLeft, CircleAlert, Database, Download, LoaderCircle, Search, X } from '@lucide/vue'
 import OnlineTemplateVirtualList from './OnlineTemplateVirtualList.vue'
 import { useOnlineTemplatesStore } from '../stores/onlineTemplates'
 import { useModalHistory } from '../composables/useModalHistory'
@@ -287,34 +242,34 @@ const previewFields = computed(() => {
     rows.push({ label, value: String(val) })
   }
 
-  push('Manufacturer', tpl.manufacturer)
-  push('Brand', tpl.brand)
-  push('Market Name', tpl.marketname)
-  push('Model', tpl.model)
-  push('Device', tpl.device)
-  push('Product', tpl.product)
-  push('Board', tpl.board)
-  push('Hardware', tpl.hardware)
-  push('SoC Model', tpl.soc_model)
-  push('Build ID', tpl.build_id)
-  push('Display ID', tpl.display_id)
-  push('Incremental', tpl.incremental)
-  push('Android Version', tpl.android_version)
-  push('SDK Int', tpl.sdk_int)
-  push('Security Patch', tpl.security_patch)
-  push('Characteristics', tpl.characteristics)
-  push('DPI', tpl.dpi)
-  push('Fingerprint', tpl.fingerprint)
+  push(t('templates.fields.manufacturer'), tpl.manufacturer)
+  push(t('templates.fields.brand'), tpl.brand)
+  push(t('templates.fields.market_name'), tpl.marketname)
+  push(t('templates.fields.model'), tpl.model)
+  push(t('templates.fields.device'), tpl.device)
+  push(t('templates.fields.product'), tpl.product)
+  push(t('templates.fields.board'), tpl.board)
+  push(t('templates.fields.hardware'), tpl.hardware)
+  push(t('templates.fields.soc_model'), tpl.soc_model)
+  push(t('templates.fields.build_id'), tpl.build_id)
+  push(t('templates.fields.display_id'), tpl.display_id)
+  push(t('templates.fields.incremental'), tpl.incremental)
+  push(t('templates.fields.android_version'), tpl.android_version)
+  push(t('templates.fields.sdk_int'), tpl.sdk_int)
+  push(t('templates.fields.security_patch'), tpl.security_patch)
+  push(t('templates.fields.characteristics'), tpl.characteristics)
+  push(t('templates.fields.dpi'), tpl.dpi)
+  push(t('templates.fields.fingerprint'), tpl.fingerprint)
   if (tpl.custom_props && Object.keys(tpl.custom_props).length > 0) {
     push(
-      'Custom Props',
+      t('templates.fields.custom_props'),
       Object.entries(tpl.custom_props)
         .map(([k, v]) => `${k}=${v}`)
         .join('\n')
     )
   }
-  push('作者', detail.meta?.author)
-  push('版本代码', detail.meta?.version_code)
+  push(t('templates.labels.author'), detail.meta?.author)
+  push(t('templates.labels.version_code'), detail.meta?.version_code)
   return rows
 })
 
@@ -325,8 +280,10 @@ function openPreview(record: OnlineTemplateRecord) {
 
 async function importFromPreview() {
   if (!previewRecord.value) return
-  await onlineTemplatesStore.importTemplate(previewRecord.value.id)
-  previewVisible.value = false
+  const success = await onlineTemplatesStore.importTemplate(previewRecord.value.id)
+  if (success) {
+    previewVisible.value = false
+  }
 }
 
 const hasActiveFilters = computed(() => {
@@ -337,21 +294,11 @@ const hasActiveFilters = computed(() => {
   )
 })
 
-const progressPercent = computed(() => {
-  if (onlineTemplatesStore.progress.total === 0) return 0
-  return Math.round(
-    (onlineTemplatesStore.progress.resolved / onlineTemplatesStore.progress.total) * 100
-  )
-})
-
 const compactProgressLabel = computed(() => {
   const shown = onlineTemplatesStore.filteredRecords.length
-  const total = onlineTemplatesStore.progress.total
+  const total = onlineTemplatesStore.records.length
   if (total === 0) return '--'
-  if (!onlineTemplatesStore.allDetailsResolved) {
-    return `${onlineTemplatesStore.progress.resolved}/${total}`
-  }
-  return `${shown}`
+  return shown === total ? `${total}` : `${shown} / ${total}`
 })
 
 const emptyCopy = computed(() => {
@@ -360,10 +307,6 @@ const emptyCopy = computed(() => {
   }
   return t('templates.online.empty_library')
 })
-
-function handleRefresh() {
-  void onlineTemplatesStore.reloadCatalog()
-}
 
 function clearFilters() {
   searchInput.value = ''
@@ -452,41 +395,6 @@ onMounted(() => {
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
   flex-shrink: 0;
-}
-
-.bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  flex-shrink: 0;
-}
-
-.bar-icon-btn {
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  border: none;
-  background: var(--md-surface-container);
-  color: var(--md-on-surface);
-  cursor: pointer;
-}
-
-.slim-progress {
-  width: 100%;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--md-surface-container);
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.slim-progress-bar {
-  height: 100%;
-  background: var(--md-primary);
-  transition: width 0.2s ease;
 }
 
 .compact-filters {

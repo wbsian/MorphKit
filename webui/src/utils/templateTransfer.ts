@@ -2,9 +2,20 @@
 // Copyright (c) 2025-2026 Seyud
 // Device Faker: https://github.com/Seyud/device_faker
 
-import { parse as parseToml, stringify as stringifyToml } from 'smol-toml'
-import { sanitizeConfigForSave, sanitizeTemplate } from './config'
+import { parse as parseToml } from 'smol-toml'
+import {
+  extractTemplateOrderFromToml,
+  extractTopLevelTableOrderFromToml,
+  sanitizeConfigForSave,
+  sanitizeTemplate,
+  stringifyConfigWithOrder,
+} from './config'
 import type { Template } from '../types'
+
+export interface ParsedTemplates {
+  templates: Record<string, Template>
+  order: string[]
+}
 
 const TEMPLATE_SIGNAL_KEYS = [
   'manufacturer',
@@ -46,23 +57,37 @@ function hasTemplatePayload(value: unknown): boolean {
   return TEMPLATE_SIGNAL_KEYS.some((key) => value[key] !== undefined)
 }
 
-function collectTemplates(source: UnknownRecord): Record<string, Template> {
-  return Object.entries(source).reduce<Record<string, Template>>((result, [name, value]) => {
-    const normalizedName = name.trim()
-    if (!normalizedName || !hasTemplatePayload(value)) {
-      return result
-    }
+function collectTemplates(source: UnknownRecord, preferredOrder: string[]): ParsedTemplates {
+  const templates: Record<string, Template> = {}
+  const order: string[] = []
+  const seen = new Set<string>()
 
+  const pushEntry = (rawName: string, value: unknown) => {
+    const normalizedName = rawName.trim()
+    if (!normalizedName || seen.has(normalizedName) || !hasTemplatePayload(value)) {
+      return
+    }
     const template = sanitizeTemplate(value)
     if (Object.keys(template).length > 0) {
-      result[normalizedName] = template
+      seen.add(normalizedName)
+      templates[normalizedName] = template
+      order.push(normalizedName)
     }
+  }
 
-    return result
-  }, {})
+  for (const name of preferredOrder) {
+    if (Object.prototype.hasOwnProperty.call(source, name)) {
+      pushEntry(name, source[name])
+    }
+  }
+  for (const [name, value] of Object.entries(source)) {
+    pushEntry(name, value)
+  }
+
+  return { templates, order }
 }
 
-export function parseTemplatesFromToml(content: string): Record<string, Template> {
+export function parseTemplatesFromToml(content: string): ParsedTemplates {
   const trimmed = content.trim()
   if (!trimmed) {
     throw new Error('TOML content is empty')
@@ -76,23 +101,26 @@ export function parseTemplatesFromToml(content: string): Record<string, Template
   }
 
   if (isRecord(parsed) && isRecord(parsed.templates)) {
-    const templates = collectTemplates(parsed.templates)
-    if (Object.keys(templates).length > 0) {
-      return templates
+    const result = collectTemplates(parsed.templates, extractTemplateOrderFromToml(trimmed))
+    if (result.order.length > 0) {
+      return result
     }
   }
 
   if (hasTemplatePayload(parsed)) {
     const template = sanitizeTemplate(parsed)
     if (Object.keys(template).length > 0) {
-      return { imported_template: template }
+      return {
+        templates: { imported_template: template },
+        order: ['imported_template'],
+      }
     }
   }
 
   if (isRecord(parsed)) {
-    const templates = collectTemplates(parsed)
-    if (Object.keys(templates).length > 0) {
-      return templates
+    const result = collectTemplates(parsed, extractTopLevelTableOrderFromToml(trimmed))
+    if (result.order.length > 0) {
+      return result
     }
   }
 
@@ -103,8 +131,9 @@ export function parseFirstTemplateFromToml(content: string): {
   templateData: Template
   defaultName: string
 } {
-  const templates = parseTemplatesFromToml(content)
-  const [defaultName, templateData] = Object.entries(templates)[0] || []
+  const { templates, order } = parseTemplatesFromToml(content)
+  const defaultName = order[0]
+  const templateData = defaultName ? templates[defaultName] : undefined
 
   if (!defaultName || !templateData) {
     throw new Error('No valid template data found')
@@ -116,7 +145,10 @@ export function parseFirstTemplateFromToml(content: string): {
   }
 }
 
-export function stringifyTemplatesToToml(templates: Record<string, Template>) {
+export function stringifyTemplatesToToml(
+  templates: Record<string, Template>,
+  order?: string[]
+): string {
   if (Object.keys(templates).length === 0) {
     throw new Error('No templates selected')
   }
@@ -129,8 +161,7 @@ export function stringifyTemplatesToToml(templates: Record<string, Template>) {
     throw new Error('No valid templates selected')
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return stringifyToml(config as any)
+  return stringifyConfigWithOrder(config, order ?? Object.keys(config.templates))
 }
 
 export async function copyTextToClipboard(text: string) {

@@ -2,9 +2,7 @@
 // Copyright (c) 2025-2026 Seyud
 // Device Faker: https://github.com/Seyud/device_faker
 
-export type OnlineTemplateSource = 'gitee' | 'github'
 export type OnlineTemplateLoadState = 'idle' | 'loading' | 'ready' | 'error'
-export type OnlineTemplateDetailsState = 'idle' | 'loading' | 'partial' | 'complete' | 'error'
 export type TemplateCategory = 'common' | 'gaming' | 'transcend'
 export type TemplateCategoryFilter = TemplateCategory | 'all'
 
@@ -67,21 +65,22 @@ export interface TemplateMeta {
   description?: string
 }
 
-export interface OnlineTemplateIndexItem {
+export interface BuiltinTemplateItem {
   id: string
   name: string
   displayName: string
   category: TemplateCategory
   brand: string | null
-  path: string
-  sha?: string
-  source: OnlineTemplateSource
-  contentUrl: string
-  /**
-   * 模板描述（来自聚合文件/详情里的 meta.description）。
-   * 随索引一起进快照缓存，保证未加载详情（或详情加载失败）时也能按描述搜索。
-   */
   description?: string
+  template: Template
+  meta?: TemplateMeta
+}
+
+export interface BuiltinTemplateBundle {
+  schemaVersion: number
+  generatedAt: string
+  count: number
+  items: BuiltinTemplateItem[]
 }
 
 export interface OnlineTemplateDetail {
@@ -89,40 +88,50 @@ export interface OnlineTemplateDetail {
   meta?: TemplateMeta
 }
 
-export interface OnlineTemplateDetailState {
-  status: OnlineTemplateLoadState
-  detail?: OnlineTemplateDetail
-  error?: string | null
-  updatedAt?: number
-  version?: string
-}
-
-export interface OnlineTemplateRecord extends OnlineTemplateIndexItem {
+export interface OnlineTemplateRecord {
+  id: string
+  name: string
+  displayName: string
+  category: TemplateCategory
+  brand: string | null
+  description?: string
   detailStatus: OnlineTemplateLoadState
   detail?: OnlineTemplateDetail
   detailError?: string | null
+  haystack: string
 }
 
-export interface OnlineTemplateProgress {
-  total: number
-  resolved: number
-  succeeded: number
-  failed: number
+export interface PolicyAnnouncement {
+  title: string
+  message: string
+  level: 'info' | 'warning' | 'error' | string
+  action_label: string
+  action_url: string
 }
 
-export interface OnlineTemplateLoadSession {
-  id: number
-  preferredSource: OnlineTemplateSource
-  resolvedSource?: OnlineTemplateSource
-  startedAt: number
-}
-
-export interface OnlineTemplateCacheEntry<T> {
-  schemaVersion: number
-  createdAt: number
-  expiresAt: number
-  data: T
-  version?: string
+export interface PolicyStatusSnapshot {
+  allowed: boolean
+  state:
+    | 'active'
+    | 'pending_sync'
+    | 'disabled'
+    | 'expired'
+    | 'cache_expired'
+    | 'version_blocked'
+    | 'clock_skew'
+    | string
+  reason: string
+  seq: number
+  min_version: string
+  current_version: string
+  last_sync_at: number
+  last_attempt_at?: number
+  sync_gen?: number
+  last_sync_error?: string
+  expires_at: number
+  cache_ttl_secs: number
+  disabled_features: string[]
+  announcement: PolicyAnnouncement
 }
 
 // 配置文件接口
@@ -150,5 +159,4 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark'
   language: 'system' | 'zh' | 'en' | 'tr'
   showSystemApps: boolean
-  onlineTemplateSource: OnlineTemplateSource
 }

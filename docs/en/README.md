@@ -41,7 +41,7 @@ Modified and maintained by **sian**, based on [Seyud/device_faker](https://githu
 
 ## Installation & Usage
 
-1. Download the latest `MorphKit-v1.1.1-release.zip` from [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) (development builds are also available in [Actions](https://github.com/wbsian/MorphKit/actions/workflows/build.yml)).
+1. Download the latest `MorphKit-v1.2.0-release.zip` from [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) (development builds are also available in [Actions](https://github.com/wbsian/MorphKit/actions/workflows/build.yml)).
 2. Flash the module zip in **KernelSU / SukiSU / APatch / Magisk (with ZygiskNext / ReZygisk)** and reboot.
 3. Open **MorphKit WebUI** in your root manager to import/create templates and bind target apps.
 4. Force-stop and relaunch the target app for changes to take effect (no reboot required).

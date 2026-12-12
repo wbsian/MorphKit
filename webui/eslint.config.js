@@ -123,5 +123,17 @@ export default tseslint.config(
     },
   },
 
+  {
+    files: ['tests/**/*.{ts,mjs}'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        Buffer: 'readonly',
+        URL: 'readonly',
+        globalThis: 'readonly',
+      },
+    },
+  },
+
   configPrettier
 )

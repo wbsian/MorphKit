@@ -48,7 +48,7 @@
 
 ## 安装与使用
 
-1. 前往本仓库 [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) 页面下载最新版本的 `MorphKit-v1.1.1-release.zip`（开发构建也可在 [Actions](https://github.com/wbsian/MorphKit/actions/workflows/build.yml) 获取）。
+1. 前往本仓库 [**Releases**](https://github.com/wbsian/MorphKit/releases/latest) 页面下载最新版本的 `MorphKit-v1.2.0-release.zip`（开发构建也可在 [Actions](https://github.com/wbsian/MorphKit/actions/workflows/build.yml) 获取）。
 2. 在 **KernelSU / SukiSU / APatch / Magisk（需开启 ZygiskNext / ReZygisk）** 中刷入模块压缩包并重启设备。
 3. 在管理器中打开 **MorphKit WebUI**：
    - 在 **模板** 页从在线库导入或新建机型模板；

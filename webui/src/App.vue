@@ -39,6 +39,58 @@
                     <span class="version">{{ nav.versionDisplay.value }}</span>
                   </h1>
                 </header>
+                <div
+                  v-if="
+                    configStore.configLoadState === 'recovered' ||
+                    configStore.configLoadState === 'error'
+                  "
+                  :class="[
+                    'config-state-banner',
+                    configStore.configLoadState === 'error'
+                      ? 'config-state-banner--error'
+                      : 'config-state-banner--warning',
+                  ]"
+                >
+                  <div class="config-state-banner__copy">
+                    <strong>
+                      {{
+                        configStore.configLoadState === 'error'
+                          ? t('config.error_banner_title')
+                          : t('config.recovered_banner_title')
+                      }}
+                    </strong>
+                    <p>
+                      {{
+                        configStore.configLoadState === 'error'
+                          ? t('config.error_banner_desc')
+                          : configStore.backupOverwriteConfirmed
+                            ? t('config.recovered_banner_unlocked_desc')
+                            : t('config.recovered_banner_desc')
+                      }}
+                    </p>
+                  </div>
+                  <div class="config-state-banner__actions">
+                    <button
+                      type="button"
+                      class="config-state-btn"
+                      :disabled="configStore.loading"
+                      @click="handleReloadConfig"
+                    >
+                      {{ t('config.reload_from_device') }}
+                    </button>
+                    <button
+                      v-if="
+                        configStore.configLoadState === 'recovered' &&
+                        !configStore.backupOverwriteConfirmed
+                      "
+                      type="button"
+                      class="config-state-btn config-state-btn--primary"
+                      @click="handleConfirmUseBackup"
+                    >
+                      {{ t('config.confirm_use_backup') }}
+                    </button>
+                  </div>
+                </div>
                 <component
                   :is="page.component"
                   v-if="nav.shouldRenderPage(page.id)"
@@ -81,8 +133,11 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useSettingsStore } from './stores/settings'
+import { useConfigStore } from './stores/config'
 import { applyThemeToDocument } from './utils/theme'
 import { useI18n } from './utils/i18n'
+import { useLazyMessageBox } from './utils/elementPlus'
+import { toast } from 'kernelsu-alt'
 import { NAVIGATE_TO_PAGE_KEY } from './constants/module'
 import { usePageNavigation, PAGE_INDEX_BY_ID } from './composables/usePageNavigation'
 import { usePageSwipe } from './composables/usePageSwipe'
@@ -112,7 +167,36 @@ const pageStageRef = ref<HTMLElement | null>(null)
 const bottomNavRef = ref<HTMLElement | null>(null)
 const searchKeyboardHeight = ref<number | null>(null)
 const settingsStore = useSettingsStore()
-const { locale } = useI18n()
+const configStore = useConfigStore()
+const { t, locale } = useI18n()
+const getMessageBox = useLazyMessageBox()
+
+async function handleReloadConfig() {
+  const ok = await configStore.loadConfig()
+  if (ok && configStore.configLoadState === 'ready') {
+    toast(t('config.reload_success'))
+  }
+}
+
+async function handleConfirmUseBackup() {
+  try {
+    const messageBox = await getMessageBox()
+    await messageBox.confirm(
+      t('config.confirm_use_backup_dialog'),
+      t('config.recovered_banner_title'),
+      {
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel'),
+        type: 'warning',
+        appendTo: 'body',
+      }
+    )
+    configStore.confirmRecoveredOverwrite()
+    toast(t('config.backup_overwrite_enabled'))
+  } catch (e) {
+    if (e === 'cancel' || e === 'close') return
+  }
+}
 const systemPrefersDark = ref(window.matchMedia('(prefers-color-scheme: dark)').matches)
 
 const isDark = computed(() => {
@@ -569,5 +653,66 @@ onUnmounted(() => {
   .nav-thumb {
     bottom: var(--nav-pad-y);
   }
+}
+
+.config-state-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-low);
+}
+
+.config-state-banner--warning {
+  border-color: color-mix(in srgb, #d97706 42%, var(--md-outline-variant));
+  background: color-mix(in srgb, #d97706 10%, var(--md-surface-container-low));
+}
+
+.config-state-banner--error {
+  border-color: color-mix(in srgb, var(--md-error) 45%, var(--md-outline-variant));
+  background: color-mix(in srgb, var(--md-error) 10%, var(--md-surface-container-low));
+}
+
+.config-state-banner__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.config-state-banner__copy strong {
+  font-size: 0.875rem;
+  color: var(--md-on-surface);
+}
+
+.config-state-banner__copy p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--md-on-surface-variant);
+}
+
+.config-state-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.config-state-btn {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.config-state-btn--primary {
+  border-color: var(--md-primary);
+  color: var(--md-primary);
 }
 </style>

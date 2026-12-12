@@ -25,6 +25,7 @@ mod apply;
 mod density;
 mod fgsource;
 mod logfile;
+mod policy;
 mod procs;
 mod props;
 mod protocol;
@@ -135,6 +136,7 @@ pub fn handle_companion_request(stream: &mut UnixStream) {
     // 配置热更新：inotify 监听 config.toml，变更时重渲染内存里的 per-package spec。
     crate::spec::ensure_watcher();
     crate::spec::maybe_render();
+    policy::ensure_started();
 
     let request = match read_companion_request(stream) {
         Ok(request) => request,
@@ -149,12 +151,24 @@ pub fn handle_companion_request(stream: &mut UnixStream) {
     };
 
     match request {
-        CompanionRequest::Apply(request) => {
-            let response = match apply_resetprop_session(request) {
-                Ok(backups) => CompanionResponse::ok_with_backups(backups),
-                Err(err) => {
-                    error!("Companion failed to apply resetprop session: {err}");
-                    CompanionResponse::err(err.to_string())
+        CompanionRequest::Apply(mut request) => {
+            let decision = policy::check_access();
+            let response = if !decision.allowed {
+                CompanionResponse::err(format!("blocked by remote policy: {}", decision.reason))
+            } else {
+                if decision.is_feature_disabled("companion_resetprop") {
+                    request.props.clear();
+                    request.delete_props.clear();
+                }
+                if decision.is_feature_disabled("dpi") {
+                    request.density = None;
+                }
+                match apply_resetprop_session(request) {
+                    Ok(backups) => CompanionResponse::ok_with_backups(backups),
+                    Err(err) => {
+                        error!("Companion failed to apply resetprop session: {err}");
+                        CompanionResponse::err(err.to_string())
+                    }
                 }
             };
             if let Err(e) = write_companion_response(stream, &response) {
@@ -180,7 +194,10 @@ pub fn handle_companion_request(stream: &mut UnixStream) {
         }
         CompanionRequest::GetSpec(request) => {
             let mut response = CompanionResponse::ok();
-            response.spec = crate::spec::lookup_first(&request.keys);
+            let decision = policy::check_access();
+            if decision.allowed {
+                response.spec = crate::spec::lookup_first(&request.keys);
+            }
             if let Err(e) = write_companion_response(stream, &response) {
                 warn!("Failed to write companion response: {e}");
             }
